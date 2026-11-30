@@ -320,3 +320,44 @@ but it ends by itself at midnight. Meanwhile `/healthz` answers 503 with
   codes made by the relay, a `password` field checked by the relay, the proof of work challenge
   in `welcome`, and the Ethernet token in the URL (`?token=`). None of that exists any more:
   `create` and `join` get the error `protocol`, `password` is ignored like any unknown field.
+
+## 9. Outlook: WebTransport (an option, not planned yet)
+
+The relay speaks WebSocket only. WebTransport (HTTP/3 over QUIC) could be added later as a
+**second transport** next to it, never instead of it. Not decided; written down so the reasons
+are not lost.
+
+**What it would bring**
+
+- **No stalls on packet loss.** WebSocket runs over TCP: one lost packet holds back everything
+  after it until it is sent again (head-of-line blocking, short stalls of about 100–300 ms).
+  WebTransport *datagrams* are not repeated: a lost one is simply missing, the rest arrives at
+  once. Mostly noticeable in Wi-Fi and mobile networks.
+- **No TCP in TCP for emulated PCs.** Today the TCP/IP of a v86 PC runs inside the TCP of the
+  Ethernet port, so on loss both layers repeat and slow each other down. Over datagrams only the
+  PC's own TCP repeats, as in a real LAN.
+- IPX games (Doom and others) are made for lost packets and gain directly.
+- Control socket and Ethernet ports could share one connection (streams plus datagrams).
+
+**What speaks against it**
+
+- **Hosting gets much harder.** It needs HTTP/3 and UDP/443; common reverse proxies hardly pass
+  WebTransport through, so the relay would have to terminate TLS itself. Today any proxy with
+  Let's Encrypt is enough, which keeps the relay easy to host for others.
+- **UDP is often blocked** (companies, schools, hotels), so WebSocket stays necessary as fallback:
+  two transports, every limit, ban, proof of work and test twice, more attack surface.
+- **Datagrams carry about 1200 bytes**, an Ethernet frame up to 1514 bytes plus the client's
+  header and encryption: large frames need fragmenting or a stream.
+- **Clients must accept loss and reordering.** Replay protection with sequence numbers needs a
+  window instead of "only higher numbers" (RunThemAll: check `NetplayClient.accept`).
+- **Lockstep gains nothing:** every input must arrive anyway, a loss means waiting either way.
+- Browser support (Safari only recently) must be checked before use.
+- **No measured problem so far:** the relay adds below 1 ms, IPX games need a few KB/s.
+
+**When to do it**
+
+Only when players notice stalls. Test first, before building anything: Doom (IPX) and two v86 PCs
+with 1–3 % artificial packet loss (`tc netem` on Linux, `clumsy` on Windows). If that stalls
+noticeably, add WebTransport for game packets and Ethernet frames (datagrams), keep the control
+messages on a reliable channel, and keep WebSocket as fallback. The message format of `/v1`
+already allows a second transport with the same rooms, packets and frames.
