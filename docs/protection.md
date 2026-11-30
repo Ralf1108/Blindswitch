@@ -197,7 +197,14 @@ Raise `maxBans`, or set it to `0`, if availability matters more.
 
 ## Log
 
-- **By default the relay logs little:** its start, bans, auto-off, the traffic budget and warnings.
+- **By default the relay logs little:** its start and its end, bans, auto-off, the traffic budget
+  and warnings.
+- **A status line an hour, while it is in use:**
+  `status: up 3h12m, 2 room(s), 5 player(s), 12.3 MB delivered today, at most 7 player(s) at the same time in the last hour`.
+  An hour in which nobody was in a room gets no line.
+- **A line when it ends** (SIGINT, SIGTERM, a container that is stopped or scaled down):
+  `blindswitch stopping (asked to end): up 3h12m, 2 room(s), 5 player(s), 12.3 MB delivered today. Every connection is closed.`
+- **Numbers only, no addresses:** who a player is, is never logged; only bans name an address.
 - **Nothing about rooms and players:** who played when is nobody's business, and a busy relay
   would fill the disk.
 - **With `log.rooms`** it also logs every room and peer (joined, left, closed, Ethernet port

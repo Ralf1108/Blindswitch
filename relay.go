@@ -155,10 +155,18 @@ type Hub struct {
 	closing atomic.Bool // Shutdown: no new connections
 
 	proxyWarning sync.Once
+
+	// For the status lines in the log (status.go); statusAt and mostPlayers under mu.
+	started     time.Time
+	statusAt    time.Time // the last hourly status line (or the start)
+	mostPlayers int       // most members at the same time since statusAt
 }
 
 func NewHub(cfg Config) *Hub {
+	now := time.Now()
 	return &Hub{
+		started:   now,
+		statusAt:  now,
 		cfg:       cfg,
 		rooms:     map[string]*Room{},
 		peers:     map[uint32]*Client{},
@@ -1160,6 +1168,7 @@ func (h *Hub) addMemberLocked(r *Room, c *Client) error {
 	r.order = append(r.order, c.peer)
 	h.peers[c.peer] = c
 	h.tokens[c.token] = c
+	h.mostPlayers = max(h.mostPlayers, len(h.peers))
 	// Somebody new counts as life in the room: nobody is thrown out the moment they come in.
 	r.active.Store(time.Now().UnixNano())
 	return nil
@@ -1243,6 +1252,9 @@ func (h *Hub) sweep(now time.Time) {
 	h.joins.Forget(10 * time.Minute)
 	h.guard.Forget()
 	h.budget.state(now) // a new day is noticed (and logged) also when nobody connects
+	if line := h.hourlyStatus(now); line != "" {
+		log.Print(line)
+	}
 	closing := map[*Client]string{}
 	h.mu.Lock()
 	for key, times := range h.createdBy {

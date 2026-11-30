@@ -303,8 +303,9 @@ but it ends by itself at midnight. Meanwhile `/healthz` answers 503 with
   Clients that need more than that authenticate each other end to end.
 - **What the relay stores:** on disk only the ban list (address, time, reason; removed after
   `bans.keep`) and the auto-off state. In memory: rooms, members, rate limit and ban state, the
-  traffic of the day. Logs: bans with addresses, warnings; lines about rooms and peers (room
-  names, peer IDs, traffic of a member) only with `log.rooms`.
+  traffic of the day. Logs: bans with addresses, warnings, a status line an hour while in use
+  (numbers of rooms and players, traffic); lines about rooms and peers (room names, peer IDs,
+  traffic of a member) only with `log.rooms`.
 - **What the relay guarantees:** data only reaches members of the same room; a member's token is
   needed for its Ethernet ports; a sender cannot fake its peer ID (the relay sets `from` and the
   first 4 bytes). It does **not** guarantee delivery, confidentiality or integrity: a malicious
