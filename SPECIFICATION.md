@@ -201,8 +201,8 @@ is refused with HTTP 429 (and a strike).
 - **DHCP server** (only when `dhcp` names a network; default `"off"`): a virtual host with the
   address .1 of the network in `dhcp` (e.g. 192.168.77.0/24) and MAC `02:52:54:41:00:01` answers DHCP (DISCOVER, REQUEST,
   INFORM, RELEASE) and ARP for its own address. Addresses from .10 on (.2 on networks smaller than
-  /26), one per MAC address, for the life of the room; lease time 24 h; subnet mask, no router, no
-  DNS. Frames it cannot read are switched normally, so clients that encrypt frames simply do not
+  /26), one per MAC address, for the life of the room, at most 256 per room; lease time 24 h;
+  subnet mask, no router, no DNS; leases are logged only with `log.rooms`. Frames it cannot read are switched normally, so clients that encrypt frames simply do not
   use it: they answer DHCP for their own PC themselves (RunThemAll does, with the same server
   address 192.168.77.1).
 - Traffic of Ethernet ports counts towards the member's limits (6.1).

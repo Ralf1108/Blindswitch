@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
-	"log"
 	"net"
 	"net/netip"
 	"sync"
@@ -20,6 +19,11 @@ var serverMAC = [6]byte{0x02, 0x52, 0x54, 0x41, 0x00, 0x01}
 
 const leaseSeconds = 24 * 60 * 60
 
+// maxLeases: addresses one room hands out at most. A room has at most a few dozen PCs; the
+// MAC address comes from the DHCP request, so without a limit one member could take every
+// address of a /16 (memory, and a long search for a free address on every request).
+const maxLeases = 256
+
 // LAN hands out the addresses of one room.
 type LAN struct {
 	mu     sync.Mutex
@@ -29,6 +33,7 @@ type LAN struct {
 	last   netip.Addr
 	leases map[[6]byte]netip.Addr
 	used   map[netip.Addr]bool
+	logf   func(format string, args ...any) // log lines about leases (log.rooms); nil: none
 }
 
 // ParseLAN checks a network like "192.168.77.0/24" (IPv4, /16 to /28). Empty means no DHCP.
@@ -43,8 +48,9 @@ func ParseLAN(s string) (netip.Prefix, error) {
 	return p.Masked(), nil
 }
 
-// NewLAN returns nil for an invalid (empty) prefix: then the room has no DHCP server.
-func NewLAN(p netip.Prefix) *LAN {
+// NewLAN returns nil for an invalid (empty) prefix: then the room has no DHCP server. logf
+// gets a line for every lease handed out (nil: none).
+func NewLAN(p netip.Prefix, logf func(format string, args ...any)) *LAN {
 	if !p.IsValid() {
 		return nil
 	}
@@ -61,13 +67,17 @@ func NewLAN(p netip.Prefix) *LAN {
 		first = n + 10 // leave a few addresses for fixed setups
 	}
 	return &LAN{prefix: p, server: addr(n + 1), first: addr(first), last: addr(n + size - 2),
-		leases: map[[6]byte]netip.Addr{}, used: map[netip.Addr]bool{}}
+		leases: map[[6]byte]netip.Addr{}, used: map[netip.Addr]bool{}, logf: logf}
 }
 
 func (l *LAN) lease(mac [6]byte) (netip.Addr, bool) {
 	if ip, ok := l.leases[mac]; ok {
 		return ip, true
 	}
+	if len(l.leases) >= maxLeases {
+		return netip.Addr{}, false
+	}
+	// At most maxLeases addresses are used, so a free one turns up within maxLeases+1 steps.
 	for ip := l.first; ip.Compare(l.last) <= 0; ip = ip.Next() {
 		if !l.used[ip] {
 			l.leases[mac] = ip
@@ -180,7 +190,9 @@ func (l *LAN) dhcp(frame []byte) ([]byte, bool) {
 		if want.IsValid() && !want.IsUnspecified() && want != yours {
 			return l.reply(b, mac, dhcpNak, netip.Addr{}), true
 		}
-		log.Printf("DHCP: %v for %v", yours, net.HardwareAddr(mac[:]))
+		if l.logf != nil {
+			l.logf("DHCP: %v for %v", yours, net.HardwareAddr(mac[:]))
+		}
 		return l.reply(b, mac, dhcpAck, yours), true
 	case dhcpInform:
 		return l.reply(b, mac, dhcpAck, netip.Addr{}), true

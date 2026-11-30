@@ -44,7 +44,7 @@ func dhcpAnswer(t *testing.T, frame []byte) (byte, netip.Addr) {
 }
 
 func TestDHCP(t *testing.T) {
-	lan := NewLAN(netip.MustParsePrefix("192.168.77.0/24"))
+	lan := NewLAN(netip.MustParsePrefix("192.168.77.0/24"), nil)
 	a := [6]byte{0, 0x22, 0x15, 1, 2, 3}
 	b := [6]byte{0, 0x22, 0x15, 4, 5, 6}
 
@@ -99,5 +99,27 @@ func TestParseLAN(t *testing.T) {
 		if _, err := ParseLAN(bad); err == nil {
 			t.Errorf("%s accepted", bad)
 		}
+	}
+}
+
+// One room hands out at most maxLeases addresses, also in a big network: the MAC addresses
+// come from the requests, so one member could ask with ever new ones.
+func TestDHCPLeaseLimit(t *testing.T) {
+	lan := NewLAN(netip.MustParsePrefix("10.1.0.0/16"), nil)
+	got := 0
+	for i := 0; i < maxLeases+50; i++ {
+		mac := [6]byte{2, 0, 0, 0, byte(i >> 8), byte(i)}
+		if reply, _ := lan.Handle(dhcpFrame(mac, dhcpDiscover, nil)); reply != nil {
+			got++
+		}
+	}
+	if got != maxLeases || len(lan.leases) != maxLeases {
+		t.Fatalf("%d offers, %d leases, want %d", got, len(lan.leases), maxLeases)
+	}
+	// A released address can be handed out again.
+	first := [6]byte{2, 0, 0, 0, 0, 0}
+	lan.Handle(dhcpFrame(first, dhcpRelease, nil))
+	if reply, _ := lan.Handle(dhcpFrame([6]byte{2, 1, 1, 1, 1, 1}, dhcpDiscover, nil)); reply == nil {
+		t.Fatal("no offer after a release")
 	}
 }

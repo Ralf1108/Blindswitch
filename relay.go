@@ -1175,7 +1175,7 @@ func (h *Hub) enter(name, ip string, proven bool, c *Client) (room *Room, create
 	if err != nil {
 		return nil, false, err
 	}
-	r = &Room{code: name, key: key, owner: owner, created: time.Now(), members: map[uint32]*Client{}, sw: NewSwitch(NewLAN(h.cfg.LAN))}
+	r = &Room{code: name, key: key, owner: owner, created: time.Now(), members: map[uint32]*Client{}, sw: NewSwitch(NewLAN(h.cfg.LAN, h.logRoom))}
 	h.rooms[key] = r
 	h.noteCreatedLocked(ip)
 	return r, true, h.addMemberLocked(r, c) // cannot fail: the room is empty
