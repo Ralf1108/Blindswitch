@@ -154,7 +154,8 @@ type Hub struct {
 	budget  dayBudget
 	closing atomic.Bool // Shutdown: no new connections
 
-	proxyWarning sync.Once
+	proxyWarning   sync.Once
+	forwardWarning sync.Once
 
 	// For the status lines in the log (status.go); statusAt and mostPlayers under mu.
 	started     time.Time
@@ -522,16 +523,21 @@ func (h *Hub) refuse(w http.ResponseWriter, r *http.Request, ip string, err erro
 	conn.Close(websocket.StatusPolicyViolation, "banned")
 }
 
-// clientIP: the address limits and bans apply to. Behind a reverse proxy (-trust-proxy) it is
+// clientIP: the address limits and bans apply to. Behind a reverse proxy (trustProxy) it is
 // the last entry of X-Forwarded-For, the one the proxy added: the entries before it come from the
-// client and could be made up to dodge a ban.
+// client and could be made up to dodge a ban. The entry must be an IP address (a port after it is
+// dropped, "[::1]:443" too); anything else would let every connection count as an address of its
+// own, so then the address of the connection is used.
 func (h *Hub) clientIP(r *http.Request) string {
 	if h.cfg.TrustProxy {
 		if fwd := r.Header.Values("X-Forwarded-For"); len(fwd) > 0 {
 			parts := strings.Split(fwd[len(fwd)-1], ",")
-			if ip := strings.TrimSpace(parts[len(parts)-1]); ip != "" {
+			if ip, ok := parseForwarded(parts[len(parts)-1]); ok {
 				return ip
 			}
+			h.forwardWarning.Do(func() {
+				log.Printf("warning: X-Forwarded-For does not end in an IP address (%.40q): the address of the connection is used", parts[len(parts)-1])
+			})
 		}
 	} else if r.Header.Get("X-Forwarded-For") != "" {
 		h.proxyWarning.Do(func() {
@@ -543,6 +549,19 @@ func (h *Hub) clientIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+// parseForwarded reads one entry of X-Forwarded-For: "203.0.113.7", "203.0.113.7:5000",
+// "2001:db8::1", "[2001:db8::1]:5000". IPv4 in IPv6 ("::ffff:203.0.113.7") becomes IPv4.
+func parseForwarded(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if a, err := netip.ParseAddr(s); err == nil && a.Zone() == "" {
+		return a.Unmap().String(), true
+	}
+	if ap, err := netip.ParseAddrPort(s); err == nil && ap.Addr().Zone() == "" {
+		return ap.Addr().Unmap().String(), true
+	}
+	return "", false
 }
 
 // serveControl: the relay says "welcome", the client enters a room (handshake); after that

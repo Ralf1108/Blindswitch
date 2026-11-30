@@ -441,6 +441,25 @@ func TestClientIPBehindProxy(t *testing.T) {
 	}
 	h = NewHub(Config{})
 	if got := h.clientIP(r); got != "127.0.0.1" {
-		t.Fatalf("without -trust-proxy: %s", got)
+		t.Fatalf("without trustProxy: %s", got)
+	}
+
+	// A port after the address is dropped, so every connection is not an address of its own;
+	// what is no address at all falls back to the address of the connection.
+	h = NewHub(Config{TrustProxy: true})
+	for fwd, want := range map[string]string{
+		"203.0.113.7:5000":                "203.0.113.7",
+		"[2001:db8::1]:443":               "2001:db8::1",
+		"6.6.6.6, 2001:db8::1":            "2001:db8::1",
+		"::ffff:203.0.113.7":              "203.0.113.7",
+		"203.0.113.7, unknown":            "127.0.0.1",
+		"203.0.113.7, ":                   "127.0.0.1",
+		"fe80::1%eth0":                    "127.0.0.1",
+		"203.0.113.7, 198.51.100.1:12345": "198.51.100.1",
+	} {
+		r.Header.Set("X-Forwarded-For", fwd)
+		if got := h.clientIP(r); got != want {
+			t.Errorf("X-Forwarded-For %q: clientIP = %s, want %s", fwd, got, want)
+		}
 	}
 }
