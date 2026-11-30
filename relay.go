@@ -1038,13 +1038,32 @@ const (
 //     from twice as many, 3 from four times as many. A wave of new rooms slows itself down.
 //   - for an address that opens many rooms: with m rooms created within 10 minutes, m-3 bits.
 //     Players open a room or two; a bot pays more and more.
+//   - for everybody while the relay fills up: 1 bit from half of MaxRooms open, 2 from three
+//     quarters, 3 from 90 %. Whoever fills the relay with rooms pays more for every one.
 func (h *Hub) powBits(ip string) int {
 	now := time.Now()
 	h.mu.Lock()
 	n := newerThan(h.created, now.Add(-powBusyWindow))
 	m := newerThan(h.createdBy[ipKey(ip)], now.Add(-powAddrWindow))
+	open := len(h.rooms)
 	h.mu.Unlock()
-	return h.cfg.PowBits + min(max(0, m-powFree)+h.busyBits(n), powExtra)
+	return h.cfg.PowBits + min(max(0, m-powFree)+h.busyBits(n)+h.fullBits(open), powExtra)
+}
+
+// fullBits: extra bits while the relay fills up with open rooms (see powBits).
+func (h *Hub) fullBits(open int) int {
+	if h.cfg.MaxRooms <= 0 {
+		return 0
+	}
+	switch pct := open * 100 / h.cfg.MaxRooms; {
+	case pct >= 90:
+		return 3
+	case pct >= 75:
+		return 2
+	case pct >= 50:
+		return 1
+	}
+	return 0
 }
 
 // busyBits: the bits everybody pays more while n rooms were created within the last minute.
@@ -1063,10 +1082,11 @@ func (h *Hub) busyBits(n int) int {
 func (h *Hub) powStatus() map[string]any {
 	h.mu.Lock()
 	n := newerThan(h.created, time.Now().Add(-powBusyWindow))
+	open := len(h.rooms)
 	h.mu.Unlock()
 	bits := 0
 	if h.cfg.PowBits > 0 {
-		bits = h.cfg.PowBits + h.busyBits(n)
+		bits = h.cfg.PowBits + min(h.busyBits(n)+h.fullBits(open), powExtra)
 	}
 	return map[string]any{"bits": bits, "roomsLastMinute": n}
 }
@@ -1120,10 +1140,14 @@ func (h *Hub) ownRoomLocked(ip string) (string, error) {
 		return "", nil
 	}
 	key := ipKey(ip)
-	if h.owned[key] >= h.cfg.MaxRoomsPerIP {
+	wide := wideKey(key) // IPv6: the /48 has wideFactor times the rooms of one /64, not 65536 times
+	if h.owned[key] >= h.cfg.MaxRoomsPerIP || (wide != "" && h.owned[wide] >= wideFactor*h.cfg.MaxRoomsPerIP) {
 		return "", errOwnRooms
 	}
 	h.owned[key]++
+	if wide != "" {
+		h.owned[wide]++
+	}
 	return key, nil
 }
 
@@ -1229,8 +1253,13 @@ func (h *Hub) removeMember(c *Client) {
 	if empty {
 		delete(h.rooms, r.key)
 		if r.owner != "" {
-			if h.owned[r.owner]--; h.owned[r.owner] <= 0 {
-				delete(h.owned, r.owner)
+			for _, k := range []string{r.owner, wideKey(r.owner)} {
+				if k == "" {
+					continue
+				}
+				if h.owned[k]--; h.owned[k] <= 0 {
+					delete(h.owned, k)
+				}
 			}
 		}
 	}

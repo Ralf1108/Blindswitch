@@ -40,7 +40,7 @@ settings and defaults: [Settings](docs/configuration.md); limits and bans in det
 | Path | Kind | Purpose |
 |---|---|---|
 | `/` | HTTP GET | plain text: name and version |
-| `/healthz`, `/health` | HTTP GET | the same on both paths: JSON `{"ok":true,"version","rooms","clients","connections","banned","trafficToday","proofOfWork":{"bits","roomsLastMinute"}}` (6.3, 6.4); `bits`: what a new room costs now for an address that opened none lately |
+| `/healthz`, `/health` | HTTP GET | the same on both paths: JSON `{"ok":true,"version","rooms","clients","connections","banned","trafficToday","proofOfWork":{"bits","roomsLastMinute"}}` (6.3, 6.4); `bits`: what a new room costs now for an address that opened none lately (g and f of 4.1) |
 | `/v1` | WebSocket | control socket: room handshake, packets, messages |
 | `/v1/eth` | WebSocket, subprotocol `blindswitch.<token>` | Ethernet port of the member with this token (section 5) |
 
@@ -97,11 +97,13 @@ The whole handshake, the proof of work included, must be done within `connection
   once per new room; a bot that opens thousands of rooms pays hours. The challenge is new for
   every connection, so a proof cannot be reused. A `pow` in the first `enter` proves nothing
   (there was no challenge yet) and is ignored.
-- **It gets harder** when it has to: `bits` = `rooms.proofOfWork` + g + a, at most 3 more than
-  `rooms.proofOfWork` (8 times the work).
+- **It gets harder** when it has to: `bits` = `rooms.proofOfWork` + g + f + a, at most 3 more
+  than `rooms.proofOfWork` (8 times the work).
   - g, for everybody: with n rooms created on the whole relay in the last 60 seconds and busy =
     `rooms.proofOfWorkBusy` (30): g = 0 while n < busy, 1 from busy, 2 from 2 × busy, 3 from
     4 × busy (g = floor(log2(n / busy)) + 1). `proofOfWorkBusy` 0: never.
+  - f, for everybody: with o rooms open of `rooms.max`: f = 1 from half, 2 from three quarters,
+    3 from 90 %.
   - a, for this address: with m rooms this address created in the last 10 minutes: a = m − 3,
     at least 0. So the first four rooms cost the normal price, the fifth 1 bit more, the sixth 2.
     Addresses in `bans.exempt` pay no a.
@@ -237,6 +239,9 @@ is refused with HTTP 429 (and a strike).
 "Passed on" for `rooms.idle` means: a packet, message or frame that went to at least one other
 member (or to the DHCP server). A member that is alone in a room passes nothing on, so a room
 with one member closes after `rooms.idle`. Somebody entering the room also counts.
+
+An address is an IPv4 address or an IPv6 /64 network. For open rooms and open connections an
+IPv6 /48 also counts as a whole: all its /64 networks together may have twice the limit of one.
 
 The relay hands the traffic of a member to the limit per address and to the budget of the day
 about once a second (or every 256 KB), not for every packet. So a ban for too much traffic can

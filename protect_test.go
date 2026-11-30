@@ -558,6 +558,68 @@ func TestFullRelayLetsMembersPlugIn(t *testing.T) {
 	eth.CloseNow()
 }
 
+// The proof of work gets harder while the relay fills up with open rooms.
+func TestProofOfWorkFullRelay(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MaxRooms = 20
+	h := NewHub(cfg)
+	for open, want := range map[int]int{0: 0, 9: 0, 10: 1, 15: 2, 18: 3, 20: 3} {
+		if got := h.fullBits(open); got != want {
+			t.Errorf("%d of 20 rooms open: %d bits more, want %d", open, got, want)
+		}
+	}
+	for i := 0; i < 15; i++ {
+		h.rooms[fmt.Sprint(i)] = &Room{}
+	}
+	if got := h.powBits("198.51.100.7"); got != cfg.PowBits+2 {
+		t.Fatalf("15 of 20 rooms open: %d bits, want %d", got, cfg.PowBits+2)
+	}
+	if got := h.powStatus()["bits"]; got != cfg.PowBits+2 {
+		t.Fatalf("/healthz shows %v bits", got)
+	}
+}
+
+// IPv6: limits count per /64, but a whole /48 gets only wideFactor times as much, for open
+// rooms and for open connections.
+func TestIPv6LimitsPerWideNetwork(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MaxRoomsPerIP = 2
+	h := NewHub(cfg)
+	h.mu.Lock()
+	n := 0
+	for i := 1; i <= 10; i++ {
+		if _, err := h.ownRoomLocked(fmt.Sprintf("2001:db8:7:%x::1", i)); err == nil {
+			n++
+		}
+	}
+	h.mu.Unlock()
+	if n != wideFactor*2 {
+		t.Fatalf("%d rooms from one /48, want %d", n, wideFactor*2)
+	}
+
+	g := NewGuard(GuardConfig{MaxConnsPerIP: 3, ConnPerMin: 60000})
+	n = 0
+	var releases []func()
+	for i := 1; i <= 10; i++ {
+		if release, err := g.Admit(fmt.Sprintf("2001:db8:7:%x::1", i), func() {}, false); err == nil {
+			releases = append(releases, release)
+			n++
+		}
+	}
+	if n != wideFactor*3 {
+		t.Fatalf("%d connections from one /48, want %d", n, wideFactor*3)
+	}
+	for _, release := range releases {
+		release()
+	}
+	if len(g.wideConns) != 0 {
+		t.Fatalf("connections of the /48 not given back: %v", g.wideConns)
+	}
+	if _, err := g.Admit("2001:db8:7:99::1", func() {}, false); err != nil {
+		t.Fatalf("after closing: %v", err)
+	}
+}
+
 // A member may have at most maxPortsPerMember Ethernet ports open; a closed one makes room again.
 func TestEthernetPortsPerMember(t *testing.T) {
 	base := startRelay(t, guardConfig())

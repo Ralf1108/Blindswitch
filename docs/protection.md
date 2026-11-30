@@ -49,6 +49,8 @@ Measured with two players (bytes delivered per player, encrypted):
   packets.
 - **Per address** (`perAddress`): new rooms, open rooms, attempts to enter, new connections, open
   connections and connections still waiting outside a room. Rejected connections get HTTP 429.
+  - IPv6: whoever holds a /48 has 65536 /64 networks. For open rooms and open connections all
+    networks of a /48 together may have twice the limit of one.
 - **Whole relay:** at most `connections.max` (2000) connections, HTTP 503 above.
   - Measured, 2000 game members need about 3 CPU cores and 300 Mbit/s
     ([Performance](performance.md)); on a small server with 1–2 cores 1000 is a better value.
@@ -92,6 +94,7 @@ The puzzle **gets harder** when it has to, by up to 3 bits (8 times the work):
 | When | More bits |
 |---|---|
 | the whole relay created `rooms.proofOfWorkBusy` (30) or more rooms in the last minute | 1; from 60 rooms 2; from 120 rooms 3: for everybody |
+| the relay is filling up: half of `rooms.max` open | 1; from three quarters 2; from 90 % 3: for everybody |
 | this address already created more than 3 rooms in the last 10 minutes | 1 for every room more than 3: the fifth room costs 1 bit more, the sixth 2, from the seventh 3 (not for `bans.exempt`) |
 
 - A wave of new rooms slows itself down that way, and players who open a room or two never notice.

@@ -34,18 +34,19 @@ import (
 type Guard struct {
 	cfg GuardConfig
 
-	mu       sync.Mutex
-	conns    map[string]map[*guardConn]struct{}
-	total    int // open connections, see MaxConns
-	strikes  map[string]*Bucket
-	bans     map[string]banEntry
-	offences map[string]offence // past bans, for longer bans of repeat offenders
-	rate     *IPLimiter
-	volume   map[string]*Bucket // traffic per address, see VolumeBytes
-	banTimes []banTime          // recent bans, for auto-off
-	off      *offState          // non-nil: switched off
-	logFile  *os.File
-	pruned   time.Time // last clean-up of the ban log
+	mu        sync.Mutex
+	conns     map[string]map[*guardConn]struct{}
+	wideConns map[string]int // open connections per IPv6 /48 (wideKey), see wideFactor
+	total     int            // open connections, see MaxConns
+	strikes   map[string]*Bucket
+	bans      map[string]banEntry
+	offences  map[string]offence // past bans, for longer bans of repeat offenders
+	rate      *IPLimiter
+	volume    map[string]*Bucket // traffic per address, see VolumeBytes
+	banTimes  []banTime          // recent bans, for auto-off
+	off       *offState          // non-nil: switched off
+	logFile   *os.File
+	pruned    time.Time // last clean-up of the ban log
 }
 
 // offState: why and since when the relay is switched off (also the content of StateFile).
@@ -123,13 +124,14 @@ func NewGuard(cfg GuardConfig) *Guard {
 		perMin = 1e9
 	}
 	return &Guard{
-		cfg:      cfg,
-		conns:    map[string]map[*guardConn]struct{}{},
-		strikes:  map[string]*Bucket{},
-		bans:     map[string]banEntry{},
-		offences: map[string]offence{},
-		rate:     NewIPLimiter(perMin/60, perMin),
-		volume:   map[string]*Bucket{},
+		cfg:       cfg,
+		conns:     map[string]map[*guardConn]struct{}{},
+		wideConns: map[string]int{},
+		strikes:   map[string]*Bucket{},
+		bans:      map[string]banEntry{},
+		offences:  map[string]offence{},
+		rate:      NewIPLimiter(perMin/60, perMin),
+		volume:    map[string]*Bucket{},
 	}
 }
 
@@ -232,7 +234,9 @@ func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (releas
 		g.mu.Unlock()
 		return nil, errBusy
 	}
-	if g.cfg.MaxConnsPerIP > 0 && len(g.conns[key]) >= g.cfg.MaxConnsPerIP {
+	wide := wideKey(key)
+	if g.cfg.MaxConnsPerIP > 0 && (len(g.conns[key]) >= g.cfg.MaxConnsPerIP ||
+		wide != "" && g.wideConns[wide] >= wideFactor*g.cfg.MaxConnsPerIP) {
 		g.mu.Unlock()
 		g.Strike(ip, "too many connections")
 		return nil, errTooManyConns
@@ -241,6 +245,11 @@ func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (releas
 	g.mu.Unlock()
 	return release, nil
 }
+
+// wideFactor: an IPv6 /48 may have this many times the open connections and rooms of one
+// address (a /64). Limits count per /64 (one home or phone), but whoever holds a /48 has 65536
+// of them; a household with a few networks stays below twice the limit.
+const wideFactor = 2
 
 // memberReserve: Ethernet ports of members may go this far over MaxConns, so that a game on a
 // full relay can still plug in its PCs. Less than the TCP reserve of the listener (256 over
@@ -276,9 +285,18 @@ func (g *Guard) trackLocked(key string, cancel context.CancelFunc) func() {
 	gc := &guardConn{cancel: cancel}
 	set[gc] = struct{}{}
 	g.total++
+	wide := wideKey(key)
+	if wide != "" {
+		g.wideConns[wide]++
+	}
 	return func() {
 		g.mu.Lock()
 		g.total--
+		if wide != "" {
+			if g.wideConns[wide]--; g.wideConns[wide] <= 0 {
+				delete(g.wideConns, wide)
+			}
+		}
 		delete(g.conns[key], gc)
 		if len(g.conns[key]) == 0 {
 			delete(g.conns, key)
