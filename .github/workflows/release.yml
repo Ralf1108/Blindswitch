@@ -8,7 +8,8 @@ permissions:
   contents: write
   packages: write
 jobs:
-  binaries:
+  # Nothing is published unless the tests pass: binaries and image both wait for this job.
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +17,14 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./... && go test ./...
+  binaries:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - name: Build
         run: |
           version="${GITHUB_REF_NAME#v}"
@@ -31,6 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
   docker:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
