@@ -186,7 +186,7 @@ func (f FileConfig) toConfig() (Config, error) {
 			BanFactor: f.Bans.Factor, BanMax: time.Duration(f.Bans.Max), BanLog: f.Bans.Log,
 			VolumeBytes: int64(f.Traffic.Volume), VolumeWindow: time.Duration(f.Traffic.VolumeWindow),
 			AutoOffBans: f.AutoOff.MaxBans, AutoOffWindow: time.Duration(f.AutoOff.Window), StateFile: f.AutoOff.StateFile,
-			AutoOffFor: time.Duration(f.AutoOff.Duration),
+			AutoOffFor:  time.Duration(f.AutoOff.Duration),
 			AutoOffSoft: f.AutoOff.Mode == "soft", BanKeep: time.Duration(f.Bans.Keep), IPv6Wide: f.Bans.IPv6Wide,
 		},
 	}
