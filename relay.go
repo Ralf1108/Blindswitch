@@ -433,7 +433,7 @@ func (h *Hub) Routes() http.Handler {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("BlindSwitch " + Version + "\nWebSocket: /v1 (control and packets), /v1/eth (Ethernet frames)\n"))
 	})
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+	health := func(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
 		rooms, peers := len(h.rooms), len(h.peers)
 		h.mu.Unlock()
@@ -455,7 +455,9 @@ func (h *Hub) Routes() http.Handler {
 		}
 		w.WriteHeader(code)
 		_ = json.NewEncoder(w).Encode(status)
-	})
+	}
+	mux.HandleFunc("/healthz", health)
+	mux.HandleFunc("/health", health) // the same, for monitoring tools that ask there
 	mux.HandleFunc("/v1", h.serveControl)
 	mux.HandleFunc("/v1/eth", h.serveEthernet)
 	return mux

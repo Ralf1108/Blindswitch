@@ -467,6 +467,24 @@ func healthz(t *testing.T, httpURL string) (int, map[string]any) {
 	return resp.StatusCode, health
 }
 
+// /health answers the same as /healthz.
+func TestHealthAlias(t *testing.T) {
+	srv := httptest.NewServer(NewHub(DefaultConfig()).Routes())
+	defer srv.Close()
+	for _, path := range []string{"/healthz", "/health"} {
+		resp, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var health map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&health)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || health["ok"] != true || health["version"] == nil {
+			t.Fatalf("%s: %d %v", path, resp.StatusCode, health)
+		}
+	}
+}
+
 func TestBanLogCleanUp(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "bans.jsonl")

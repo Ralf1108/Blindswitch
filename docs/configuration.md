@@ -69,7 +69,7 @@
 
 ## Monitoring: `/healthz`
 
-`GET /healthz` answers with JSON, for monitoring:
+`GET /healthz` (or the same under `/health`) answers with JSON, for monitoring:
 
 ```json
 {"ok":true,"version":…,"rooms":…,"clients":…,"connections":…,"banned":…,"trafficToday":…,"proofOfWork":{"bits":18,"roomsLastMinute":…}}

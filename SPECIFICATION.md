@@ -40,7 +40,7 @@ settings and defaults: [Settings](docs/configuration.md); limits and bans in det
 | Path | Kind | Purpose |
 |---|---|---|
 | `/` | HTTP GET | plain text: name and version |
-| `/healthz` | HTTP GET | JSON `{"ok":true,"version","rooms","clients","connections","banned","trafficToday","proofOfWork":{"bits","roomsLastMinute"}}` (6.3, 6.4); `bits`: what a new room costs now for an address that opened none lately |
+| `/healthz`, `/health` | HTTP GET | the same on both paths: JSON `{"ok":true,"version","rooms","clients","connections","banned","trafficToday","proofOfWork":{"bits","roomsLastMinute"}}` (6.3, 6.4); `bits`: what a new room costs now for an address that opened none lately |
 | `/v1` | WebSocket | control socket: room handshake, packets, messages |
 | `/v1/eth` | WebSocket, subprotocol `blindswitch.<token>` | Ethernet port of the member with this token (section 5) |
 
