@@ -11,7 +11,7 @@ relay defends itself in steps. Normal players notice none of it.
 | 2. [Proof of work](#proof-of-work) | a new room costs the browser about a second of computing |
 | 3. [Strikes and bans](#strikes-and-bans) | an address that keeps overdoing it is locked out for a while |
 | 4. [Traffic of the day](#traffic-of-the-day) | over the daily budget nobody new gets in until midnight |
-| 5. [Auto-off](#auto-off) | many bans within an hour: the relay takes nobody new at all |
+| 5. [Auto-off](#auto-off) | bans from many networks within an hour: the relay takes nobody new for an hour |
 
 All values are settings: [Settings](configuration.md). Names like `traffic.perSecond` are fields
 of `config.json`.
@@ -171,14 +171,19 @@ A rented server has a traffic allowance. The relay adds up everything it deliver
 
 ## Auto-off
 
-Normal use causes no bans at all. If more than `autoOff.maxBans` (10) addresses are banned within
-`autoOff.window` (1 hour), something is very wrong (an attack with many addresses), and the relay
-**switches itself off**:
+Normal use causes no bans at all. If addresses from more than `autoOff.maxBans` (10) networks are
+banned within `autoOff.window` (1 hour), something is very wrong (an attack with many addresses),
+and the relay **switches itself off**:
+
+- **Networks, not addresses:** all bans in one IPv4 /24 or one IPv6 /48 count as one. Whoever
+  rents a block of addresses is still one offender.
+
+What happens then:
 
 - every new connection is refused with HTTP 503,
 - the ban list gets `{"event":"auto-off",…}`,
 - the log gets
-  `guard: AUTO-OFF: 11 bans within 1 hour. New connections refused, the 37 open one(s) go on …`,
+  `guard: AUTO-OFF: 11 networks banned within 1 hour. New connections refused, the 37 open one(s) go on. It ends by itself at 18:05 UTC …`,
 - `/healthz` answers 503, so monitoring notices.
 
 Two modes (`autoOff.mode`):
@@ -190,12 +195,16 @@ Two modes (`autoOff.mode`):
 
 Switch it on again:
 
-- The state file (`auto-off.json`) keeps the relay off after a restart.
-- Look at the ban list, then delete `auto-off.json` and restart, or restart with `-unlock`.
+- **By itself** after `autoOff.duration` (1 hour). The log and the ban list say so. `0`: only you
+  switch it on again.
+- **By hand:** look at the ban list, then delete `auto-off.json` and restart, or restart with
+  `-unlock`.
+- The state file (`auto-off.json`) keeps the relay off over a restart, until the time is over.
 
-The price: this trades availability for safety. Whoever can get more than 10 addresses banned
-within an hour can stop new games on purpose (the soft mode at least keeps running games alive).
-Raise `maxBans`, or set it to `0`, if availability matters more.
+The price: this trades availability for safety. Whoever can get addresses from more than 10
+networks banned within an hour can stop new games on purpose, for an hour at a time (the soft
+mode at least keeps running games alive). Raise `maxBans`, or set it to `0`, if availability
+matters more.
 
 ## Log
 

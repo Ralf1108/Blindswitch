@@ -68,6 +68,7 @@ type FileConfig struct {
 	AutoOff struct {
 		MaxBans   int      `json:"maxBans"`
 		Window    Duration `json:"window"`
+		Duration  Duration `json:"duration"`
 		Mode      string   `json:"mode"`
 		StateFile string   `json:"stateFile"`
 	} `json:"autoOff"`
@@ -154,6 +155,7 @@ func fileFromConfig(cfg Config) FileConfig {
 	f.Bans.Always, f.Bans.Exempt, f.Bans.IPv6Wide = prefixStrings(g.Bans), prefixStrings(g.BanExempt), g.IPv6Wide
 	f.Log.Rooms = cfg.LogRooms
 	f.AutoOff.MaxBans, f.AutoOff.Window, f.AutoOff.StateFile = g.AutoOffBans, Duration(g.AutoOffWindow), g.StateFile
+	f.AutoOff.Duration = Duration(g.AutoOffFor)
 	f.AutoOff.Mode = "hard"
 	if g.AutoOffSoft {
 		f.AutoOff.Mode = "soft"
@@ -184,6 +186,7 @@ func (f FileConfig) toConfig() (Config, error) {
 			BanFactor: f.Bans.Factor, BanMax: time.Duration(f.Bans.Max), BanLog: f.Bans.Log,
 			VolumeBytes: int64(f.Traffic.Volume), VolumeWindow: time.Duration(f.Traffic.VolumeWindow),
 			AutoOffBans: f.AutoOff.MaxBans, AutoOffWindow: time.Duration(f.AutoOff.Window), StateFile: f.AutoOff.StateFile,
+			AutoOffFor: time.Duration(f.AutoOff.Duration),
 			AutoOffSoft: f.AutoOff.Mode == "soft", BanKeep: time.Duration(f.Bans.Keep), IPv6Wide: f.Bans.IPv6Wide,
 		},
 	}

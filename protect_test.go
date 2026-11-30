@@ -405,7 +405,7 @@ func TestSoftAutoOff(t *testing.T) {
 	b.sendJSON(map[string]any{"type": "enter", "room": "game"})
 	b.expect("joined")
 
-	for _, ip := range []string{"203.0.113.1", "203.0.113.2", "203.0.113.3"} {
+	for _, ip := range []string{"203.0.113.1", "198.51.100.2", "192.0.2.3"} { // three networks
 		hub.guard.Strike(ip, "test")
 		hub.guard.Strike(ip, "test")
 	}

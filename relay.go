@@ -123,6 +123,7 @@ func DefaultConfig() Config {
 			BanLog:        "bans.jsonl",
 			AutoOffBans:   10, // normal use causes no bans at all
 			AutoOffWindow: time.Hour,
+			AutoOffFor:    time.Hour, // ends by itself: an attacker cannot keep the relay closed for good
 			AutoOffSoft:   true, // running rooms go on, nobody new gets in
 			StateFile:     "auto-off.json",
 			BanKeep:       24 * time.Hour,
@@ -1276,6 +1277,7 @@ func (h *Hub) sweep(now time.Time) {
 	h.creates.Forget(10 * time.Minute)
 	h.joins.Forget(10 * time.Minute)
 	h.guard.Forget()
+	h.guard.Off() // an auto-off whose time is over ends (and is logged) also when nobody connects
 	h.budget.state(now) // a new day is noticed (and logged) also when nobody connects
 	if line := h.hourlyStatus(now); line != "" {
 		log.Print(line)

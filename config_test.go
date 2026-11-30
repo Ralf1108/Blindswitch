@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -36,7 +37,7 @@ func TestConfigDefaultsRoundTrip(t *testing.T) {
 		t.Fatalf("defaults changed on the way: %+v", cfg)
 	}
 	for _, want := range []string{`"perSecond": "64KB"`, `"volume": "200MB"`, `"time": "10m"`, `"maxBans": 10`,
-		`"idle": "15m"`, `"proofOfWorkBusy": 30`, `"queueTotal": "256MB"`, `"perDay": "1GB"`, `"ipv6Wide": 4`, `"rooms": false`, `"dhcp": "off"`} {
+		`"idle": "15m"`, `"proofOfWorkBusy": 30`, `"queueTotal": "256MB"`, `"perDay": "1GB"`, `"ipv6Wide": 4`, `"rooms": false`, `"dhcp": "off"`, `"duration": "1h"`} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("printed config lacks %s:\n%s", want, data)
 		}
@@ -148,8 +149,8 @@ func TestAutoOff(t *testing.T) {
 	member.sendJSON(map[string]any{"type": "enter", "room": "lan"})
 	member.next()
 
-	// Three addresses get banned (more than 2 bans within an hour).
-	for _, ip := range []string{"203.0.113.1", "203.0.113.2", "203.0.113.3"} {
+	// Three networks get banned (more than 2 within an hour).
+	for _, ip := range []string{"203.0.113.1", "198.51.100.2", "192.0.2.3"} {
 		hub.guard.Strike(ip, "test")
 		hub.guard.Strike(ip, "test")
 	}
@@ -171,7 +172,7 @@ func TestAutoOff(t *testing.T) {
 		t.Fatalf("/healthz while off: %d", resp.StatusCode)
 	}
 	state, err := os.ReadFile(cfg.Guard.StateFile)
-	if err != nil || !strings.Contains(string(state), "3 bans within 1 hour") {
+	if err != nil || !strings.Contains(string(state), "3 networks banned within 1 hour") {
 		t.Fatalf("state file: %s %v", state, err)
 	}
 	hub.guard.logFile.Close()
@@ -197,5 +198,57 @@ func TestAutoOff(t *testing.T) {
 	defer g.logFile.Close()
 	if g.Off() != nil {
 		t.Fatal("still off after the state file was deleted")
+	}
+}
+
+// Many addresses of one network are one offender: they do not switch the relay off.
+func TestAutoOffCountsNetworks(t *testing.T) {
+	cfg := guardConfig().Guard
+	cfg.BanStrikes, cfg.AutoOffBans, cfg.AutoOffWindow, cfg.IPv6Wide = 1, 2, time.Hour, 0
+	g := NewGuard(cfg)
+	ban := func(ip string) { g.Strike(ip, "test"); g.Strike(ip, "test") }
+	for i := 1; i <= 20; i++ {
+		ban(fmt.Sprintf("203.0.113.%d", i))     // 20 addresses of one /24
+		ban(fmt.Sprintf("2001:db8:1:%x::1", i)) // 20 /64 networks of one /48
+	}
+	if g.Off() != nil {
+		t.Fatal("switched off by two networks")
+	}
+	ban("198.51.100.1") // a third network: more than 2
+	if off := g.Off(); off == nil || !strings.Contains(off.Reason, "3 networks") {
+		t.Fatalf("not switched off by three networks: %+v", off)
+	}
+}
+
+// With autoOff.duration the auto-off ends by itself: the state file goes, the ban log says so.
+func TestAutoOffEndsByItself(t *testing.T) {
+	dir := t.TempDir()
+	cfg := guardConfig().Guard
+	cfg.AutoOffFor = 100 * time.Millisecond
+	cfg.StateFile = filepath.Join(dir, "auto-off.json")
+	cfg.BanLog = filepath.Join(dir, "bans.jsonl")
+	g := NewGuard(cfg)
+	if err := g.Open(); err != nil {
+		t.Fatal(err)
+	}
+	defer g.logFile.Close()
+	g.SwitchOff("test")
+	off := g.Off()
+	if off == nil || off.Until.IsZero() {
+		t.Fatalf("auto-off without an end: %+v", off)
+	}
+	if _, err := os.Stat(cfg.StateFile); err != nil {
+		t.Fatal("no state file")
+	}
+	time.Sleep(150 * time.Millisecond)
+	if g.Off() != nil {
+		t.Fatal("still off after autoOff.duration")
+	}
+	if _, err := os.Stat(cfg.StateFile); !os.IsNotExist(err) {
+		t.Fatal("state file still there")
+	}
+	logData, _ := os.ReadFile(cfg.BanLog)
+	if !strings.Contains(string(logData), `"event":"auto-off-ended"`) {
+		t.Fatalf("ban log: %s", logData)
 	}
 }

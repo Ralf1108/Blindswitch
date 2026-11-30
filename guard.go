@@ -26,9 +26,11 @@ import (
 // Every ban is written as a JSON line to BanLog (the list of addresses that misbehaved); at the
 // start the log is read again, so bans and repeat offences survive a restart. More than
 // AutoOffBans bans within AutoOffWindow switch the relay off (auto-off): new connections are
-// refused (HTTP 503), and without AutoOffSoft all open ones are closed too; StateFile records
-// it, so it stays off after a restart until the operator deletes that file (or starts with
-// -unlock). Entries older than BanKeep are removed from the log.
+// refused (HTTP 503), and without AutoOffSoft all open ones are closed too. Bans count by
+// network (IPv4 /24, IPv6 /48): one offender with many addresses of one network is one ban.
+// StateFile records it, so it stays off after a restart. It ends by itself after AutoOffFor,
+// or when the operator deletes that file (or starts with -unlock). Entries older than BanKeep
+// are removed from the log.
 type Guard struct {
 	cfg GuardConfig
 
@@ -49,13 +51,14 @@ type Guard struct {
 // offState: why and since when the relay is switched off (also the content of StateFile).
 type offState struct {
 	Since  time.Time `json:"since"`
+	Until  time.Time `json:"until,omitzero"` // ends by itself then; zero: only the operator ends it
 	Reason string    `json:"reason"`
 }
 
 // logEntry is one line of BanLog.
 type logEntry struct {
 	Time    time.Time `json:"time"`
-	Event   string    `json:"event"` // "ban" or "auto-off"
+	Event   string    `json:"event"` // "ban", "auto-off" or "auto-off-ended"
 	Address string    `json:"address,omitempty"`
 	Until   time.Time `json:"until,omitzero"`
 	Ban     int       `json:"ban,omitempty"` // number of the ban of this address within a day
@@ -79,6 +82,7 @@ type GuardConfig struct {
 	BanLog        string         // file: every ban as a JSON line; "": no log
 	AutoOffBans   int            // more bans than this within AutoOffWindow switch the relay off; 0: never
 	AutoOffWindow time.Duration
+	AutoOffFor    time.Duration // auto-off ends by itself after this time; 0: only the operator ends it
 	AutoOffSoft   bool          // auto-off keeps the open connections: running games go on
 	StateFile     string        // file that records auto-off; "": not kept over a restart
 	BanKeep       time.Duration // ban log entries are removed after this time (running bans stay); 0: kept
@@ -379,7 +383,8 @@ func (g *Guard) banLocked(key, reason string) {
 		}
 	}
 	g.banTimes = recent
-	switchOff := g.cfg.AutoOffBans > 0 && len(recent) > g.cfg.AutoOffBans && g.off == nil
+	networks := bannedNetworks(recent)
+	switchOff := g.cfg.AutoOffBans > 0 && networks > g.cfg.AutoOffBans && g.off == nil
 	g.mu.Unlock()
 	log.Printf("guard: %s banned for %v (%s, ban %d today), %d connection(s) closed", key, d, reason, off.count, len(open))
 	for _, c := range open {
@@ -393,8 +398,31 @@ func (g *Guard) banLocked(key, reason string) {
 		}
 	}
 	if switchOff {
-		g.SwitchOff(fmt.Sprintf("%d bans within %s", len(recent), formatWindow(g.autoOffWindow())))
+		g.SwitchOff(fmt.Sprintf("%d networks banned within %s", networks, formatWindow(g.autoOffWindow())))
 	}
+}
+
+// bannedNetworks: how many networks the bans lie in, IPv4 by /24, IPv6 by /48. Whoever holds
+// many addresses of one network (a cheap server, a /48 from a provider) is one offender, and
+// one offender must not be able to switch the relay off.
+func bannedNetworks(bans []banTime) int {
+	seen := map[string]bool{}
+	for _, b := range bans {
+		seen[networkKey(b.key)] = true
+	}
+	return len(seen)
+}
+
+// networkKey: the network a key of ipKey (or wideKey) lies in, for auto-off.
+func networkKey(key string) string {
+	if a, err := netip.ParseAddr(key); err == nil && a.Is4() {
+		p, _ := a.Prefix(24)
+		return p.String()
+	}
+	if w := wideKey(key); w != "" {
+		return w
+	}
+	return key // a /48 already, or no address at all
 }
 
 // banWideLocked: key (a /64 network) was just banned. When IPv6Wide networks of its /48 are
@@ -452,11 +480,26 @@ func (g *Guard) autoOffWindow() time.Duration {
 	return time.Hour
 }
 
-// Off returns why the relay is switched off, or nil.
+// Off returns why the relay is switched off, or nil. An auto-off whose time is over ends here
+// (the janitor asks once a minute, so it also ends while nobody connects).
 func (g *Guard) Off() *offState {
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.off
+	off := g.off
+	ended := off != nil && !off.Until.IsZero() && !time.Now().Before(off.Until)
+	if ended {
+		g.off = nil
+		g.banTimes = nil // a fresh start: the bans before do not switch it off again at once
+		g.writeLog(logEntry{Time: time.Now(), Event: "auto-off-ended", Reason: "time is over"})
+		off = nil
+	}
+	g.mu.Unlock()
+	if ended {
+		if g.cfg.StateFile != "" {
+			_ = os.Remove(g.cfg.StateFile)
+		}
+		log.Print("guard: auto-off ended by itself: the relay takes new connections again")
+	}
+	return off
 }
 
 // SwitchOff refuses all new connections until the operator switches the relay on again, and
@@ -468,6 +511,9 @@ func (g *Guard) SwitchOff(reason string) {
 		return
 	}
 	g.off = &offState{Since: time.Now(), Reason: reason}
+	if g.cfg.AutoOffFor > 0 {
+		g.off.Until = g.off.Since.Add(g.cfg.AutoOffFor)
+	}
 	var open []*guardConn
 	if !g.cfg.AutoOffSoft {
 		for _, set := range g.conns {
@@ -490,8 +536,12 @@ func (g *Guard) SwitchOff(reason string) {
 	if g.cfg.AutoOffSoft {
 		what = fmt.Sprintf("New connections refused, the %d open one(s) go on", running)
 	}
-	log.Printf("guard: AUTO-OFF: %s. %s. Switch on again: delete %q and restart (or start with -unlock).",
-		reason, what, g.cfg.StateFile)
+	ends := "It ends only when the operator switches it on again"
+	if !state.Until.IsZero() {
+		ends = fmt.Sprintf("It ends by itself at %s UTC", state.Until.UTC().Format("15:04"))
+	}
+	log.Printf("guard: AUTO-OFF: %s. %s. %s: delete %q and restart (or start with -unlock).",
+		reason, what, ends, g.cfg.StateFile)
 	for _, c := range open {
 		c.cancel()
 	}

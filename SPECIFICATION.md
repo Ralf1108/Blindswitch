@@ -271,14 +271,16 @@ bans of the last 24 hours count for longer bans. Entries older than `bans.keep` 
 
 ### 6.3 Auto-off
 
-More than `autoOff.maxBans` (10) bans within `autoOff.window` (1 h) switch the relay off. With
+More than `autoOff.maxBans` (10) bans within `autoOff.window` (1 h) switch the relay off. Bans
+count by network: all bans in one IPv4 /24 or one IPv6 /48 are one. With
 `autoOff.mode` `"soft"` (default) running rooms go on (their members may still open Ethernet
 ports), but nobody new gets in; with `"hard"` all connections are closed as well. New
 connections are refused with HTTP 503, `/healthz` answers 503 with
-`{"ok":false,"off":{"since","reason"}}`, the ban list gets `{"event":"auto-off","reason"}`, and
-`autoOff.stateFile` (`auto-off.json`, the same `since` and `reason`) keeps it off over restarts.
-Only the operator switches it on again: delete the state file and restart, or start with
-`-unlock`. `maxBans` 0 disables auto-off.
+`{"ok":false,"off":{"since","until","reason"}}`, the ban list gets `{"event":"auto-off","reason"}`,
+and `autoOff.stateFile` (`auto-off.json`, the same `since`, `until` and `reason`) keeps it off over
+restarts. It ends by itself after `autoOff.duration` (1 h; the ban list gets
+`{"event":"auto-off-ended"}`), or when the operator deletes the state file and restarts, or starts
+with `-unlock`. `autoOff.duration` 0: only the operator ends it. `maxBans` 0 disables auto-off.
 
 ### 6.4 Traffic of the day
 

@@ -60,8 +60,9 @@
 | `bans.exempt` | `[]` | never limited or banned, e.g. your own network |
 | `bans.log` | `"bans.jsonl"` | ban list: every ban as a JSON line, read again at the start; `""`: none |
 | `bans.keep` | `"24h"` | entries of the ban list are removed after this time (bans that still run stay); `0`: kept for ever |
-| `autoOff.maxBans` | `10` | more bans than this within `autoOff.window` switch the relay off; `0`: never |
+| `autoOff.maxBans` | `10` | bans from more networks than this (IPv4 /24, IPv6 /48) within `autoOff.window` switch the relay off; `0`: never |
 | `autoOff.window` | `"1h"` | time window of `maxBans` |
+| `autoOff.duration` | `"1h"` | an auto-off ends by itself after this time; `0`: only the operator ends it |
 | `autoOff.mode` | `"soft"` | `"soft"`: running games go on, nobody new gets in; `"hard"`: every connection is closed |
 | `autoOff.stateFile` | `"auto-off.json"` | records an auto-off, so it lasts over a restart; `""`: not kept |
 | `log.rooms` | `false` | log lines about rooms and peers (joined, left with its traffic, closed, Ethernet port opened); off: only the start, bans, auto-off and warnings are logged |
@@ -77,5 +78,5 @@
 
 - `trafficToday`: bytes delivered since 00:00 UTC.
 - `proofOfWork.bits`: what a new room costs now; more than `rooms.proofOfWork` means the relay is busy.
-- After an [auto-off](protection.md#auto-off): HTTP 503 with `"ok":false` and `"off":{"since":…,"reason":…}`.
+- After an [auto-off](protection.md#auto-off): HTTP 503 with `"ok":false` and `"off":{"since":…,"until":…,"reason":…}`.
 - Over the [traffic budget of the day](protection.md#traffic-of-the-day): HTTP 503 with `"ok":false` and `"budget":true`.
