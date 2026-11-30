@@ -1,8 +1,9 @@
 # BlindSwitch: specification
 
 Protocol version **v1** (the path `/v1`). This document describes what the relay does; how to run
-it is in [README.md](README.md). Names like `rooms.maxMembers` are fields of `config.json` (all
-settings and defaults: README, section Settings).
+it is in [Hosting](docs/hosting.md). Names like `rooms.maxMembers` are fields of `config.json` (all
+settings and defaults: [Settings](docs/configuration.md); limits and bans in detail:
+[Protection against abuse](docs/protection.md)).
 
 ## 1. Purpose and principles
 
