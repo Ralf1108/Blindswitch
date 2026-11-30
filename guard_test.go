@@ -146,6 +146,47 @@ func TestGuardBansFlooding(t *testing.T) {
 	}
 }
 
+// Messages the relay does not pass on count against the limits all the same: packets shorter
+// than 4 bytes on the control socket, text messages on an Ethernet port.
+func TestGuardBansFloodingWithUselessMessages(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		flood func(t *testing.T, base string, joined ctrlOut) *websocket.Conn
+	}{
+		{"short packets", func(t *testing.T, base string, _ ctrlOut) *websocket.Conn { return nil }},
+		{"text on an Ethernet port", func(t *testing.T, base string, joined ctrlOut) *websocket.Conn {
+			return dialEth(t, base, joined.Token).conn
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := guardConfig()
+			cfg.MsgPerSec = 20
+			cfg.Guard.BanStrikes = 2
+			base := startRelay(t, cfg)
+			c := dial(t, base+"/v1")
+			c.sendJSON(map[string]any{"type": "enter", "room": "flood"})
+			joined, _ := c.expect("joined")
+			conn, typ, msg := c.conn, websocket.MessageBinary, []byte{1, 2, 3}
+			if eth := tc.flood(t, base, joined); eth != nil {
+				conn, typ, msg = eth, websocket.MessageText, []byte("hello")
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			for i := 0; i < 500; i++ {
+				if conn.Write(ctx, typ, msg) != nil {
+					break // closed: banned
+				}
+			}
+			if !closedSoon(c.conn) {
+				t.Fatal("flooding client not disconnected")
+			}
+			if m, _ := dial(t, base+"/v1").next(); m.Code != "banned" {
+				t.Fatalf("flooding address not banned: %+v", m)
+			}
+		})
+	}
+}
+
 func TestGuardExemptAndStaticBan(t *testing.T) {
 	cfg := guardConfig()
 	cfg.Guard.BanExempt = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128")}

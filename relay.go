@@ -620,7 +620,11 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if typ == websocket.MessageBinary {
-			if len(data) >= 4 && c.admit(len(data), room.recipients(c.peer, binary.BigEndian.Uint32(data))) {
+			if len(data) < 4 {
+				c.admit(len(data), 0) // too short to pass on, but it counts against the limits
+				continue
+			}
+			if c.admit(len(data), room.recipients(c.peer, binary.BigEndian.Uint32(data))) {
 				c.forwardPacket(data)
 			}
 			continue

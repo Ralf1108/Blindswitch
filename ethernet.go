@@ -246,6 +246,7 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if typ != websocket.MessageBinary {
+			owner.admit(len(data), 0) // text is not passed on, but it counts against the limits
 			continue
 		}
 		if owner.admit(len(data), room.sw.Recipients(port, data)) {
