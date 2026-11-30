@@ -82,7 +82,7 @@ right and enter this address under *Server*.
 
 Without Docker: download the program for your system from the
 [releases](https://github.com/Ralf1108/Blindswitch/releases) and start it, or from source
-(Go 1.24): `go run . -config config.dev.json`.
+(Go 1.26): `go run . -config config.dev.json`.
 
 ## Run it
 

@@ -9,7 +9,7 @@ go vet ./... && go test ./...
 go run . -config config.dev.json     # local relay: ws://localhost:8090, any page, no limits for this computer
 ```
 
-- Go 1.24 or newer. One dependency: [coder/websocket](https://github.com/coder/websocket) (ISC).
+- Go 1.26 or newer. One dependency: [coder/websocket](https://github.com/coder/websocket) (ISC).
 - The tests start the relay in-process and check rooms, the proof of work, limits, bans, packets,
   the switch and DHCP.
 - Clients that encrypt can be tested against a running relay: RunThemAll's tests
