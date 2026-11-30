@@ -406,7 +406,8 @@ Local relay for development: `go run . -config config.dev.json`. The version com
 `.github/workflows/` holds a CI workflow (vet, test, build on every push) and a release workflow:
 a tag `v*` builds binaries for Linux, Windows and macOS (amd64 and arm64) with the tag as
 version, attaches them with checksums to a GitHub release, and pushes a Docker image to the
-GitHub container registry (`ghcr.io/ralf1108/blindswitch:<version>` and `:latest`). First
+GitHub container registry (`ghcr.io/ralf1108/blindswitch`, tags `1.2.3`, `1.2` and `latest` for
+the tag `v1.2.3`). First
 release: allow Actions to write (*Settings → Actions → General → Workflow permissions → Read and
 write*), then `git tag v1.0.0 && git push origin v1.0.0`; make the package public under
 *Packages → Package settings* so others can pull it.
