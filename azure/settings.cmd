@@ -1,8 +1,8 @@
 @echo off
 rem Settings of the Azure Container App, used by the other scripts in this folder.
 set NAME=blindswitch
-set GROUP=blindswitch-rg
-set LOCATION=westeurope
+set GROUP=blindswitch-se-rg
+set LOCATION=swedencentral
 set IMAGE=ghcr.io/ralf1108/blindswitch
 rem 0.25 vCPU and 0.5 GB: the free grant of a subscription lasts about 200 hours a month.
 set CPU=0.25
