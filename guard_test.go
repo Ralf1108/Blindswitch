@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -93,6 +94,53 @@ func TestGuardBansMissingProof(t *testing.T) {
 	c := dial(t, base+"/v1")
 	if m, _ := c.next(); m.Code != "banned" || !strings.Contains(m.Message, "missing proof of work") {
 		t.Fatalf("after 4 missing proofs: %+v", m)
+	}
+}
+
+// Asking whether a room exists and leaving ("proof" means: it does not) costs a strike, and the
+// second "enter" of a connection must name the room the proof was asked for: guessing room
+// names is not free.
+func TestGuardBansRoomGuessing(t *testing.T) {
+	cfg := guardConfig()
+	cfg.PowBits = 8
+	hub, base := startHub(t, cfg)
+	for i := 0; i < 4; i++ { // BanStrikes 3: the fourth strike bans
+		c := dial(t, base+"/v1")
+		c.write(map[string]any{"type": "enter", "room": fmt.Sprintf("guess-%d", i)})
+		if proof, _ := c.next(); proof.Type != "proof" {
+			t.Fatalf("attempt %d: %+v", i, proof)
+		}
+		c.conn.Close(websocket.StatusNormalClosure, "")
+	}
+	waitBanned(t, hub, "proof of work not answered")
+
+	base = startRelay(t, cfg)
+	c := dial(t, base+"/v1")
+	c.write(map[string]any{"type": "enter", "room": "missing"})
+	if proof, _ := c.next(); proof.Type != "proof" {
+		t.Fatalf("no proof asked: %+v", proof)
+	}
+	c.write(map[string]any{"type": "enter", "room": "another"})
+	if m, _ := c.next(); m.Code != "protocol" || !strings.Contains(m.Message, "one room per connection") {
+		t.Fatalf("second room on one connection: %+v", m)
+	}
+}
+
+// waitBanned: the address of the tests gets banned for reason (the relay sees a closed
+// connection a moment after the client closed it). Asks the guard: a connection to look would
+// be one more attempt.
+func waitBanned(t *testing.T, hub *Hub, reason string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		banned, b := hub.guard.Banned("127.0.0.1")
+		if banned && b.reason == reason {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not banned for %q: %v %+v", reason, banned, b)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 

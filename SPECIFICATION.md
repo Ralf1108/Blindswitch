@@ -84,7 +84,9 @@ Then the client sends one JSON text message:
 
   If somebody else has created the room in the meantime, the second `enter` simply joins it (its
   `pow` is not looked at). If the room is still missing and `pow` is missing or wrong, the client
-  gets the error `proof-of-work`.
+  gets the error `proof-of-work`. The second `enter` must name the same room as the first (error
+  `protocol` otherwise), and a connection that ends without answering the proof gives its
+  address a strike: "proof" tells that a room does not exist, so asking must not be free.
 
 The whole handshake, the proof of work included, must be done within `connections.joinTimeout`
 (1 min) of connecting, else the connection is closed (and the address gets a strike).
@@ -301,8 +303,11 @@ but it ends by itself at midnight. Meanwhile `/healthz` answers 503 with
   scheme: [RunThemAll docs/multiplayer-encryption.md](https://github.com/Ralf1108/RunThemAll/blob/main/docs/multiplayer-encryption.md)).
 - **Who gets into a room:** everybody who knows its name. The relay checks nothing else. A room
   name that can be guessed is an open room; a derived ID is as hard to guess as the secret in it.
-  The relay limits guessing only by the limit of attempts to enter per address, and every wrong
-  guess creates a room (with a proof of work) instead of telling that the room is missing.
+  The relay limits guessing by the attempts to enter per address (30 a minute, one per
+  connection) and by strikes: a wrong guess is answered with "proof" (the room is missing), and
+  leaving without solving it is a strike, so an address is banned after about 20 wrong guesses
+  within 10 minutes. Solving the proof instead costs a second of computing per guess and creates
+  a room.
   Clients that need more than that authenticate each other end to end.
 - **What the relay stores:** on disk only the ban list (address, time, reason; removed after
   `bans.keep`) and the auto-off state. In memory: rooms, members, rate limit and ban state, the

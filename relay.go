@@ -124,7 +124,7 @@ func DefaultConfig() Config {
 			AutoOffBans:   10, // normal use causes no bans at all
 			AutoOffWindow: time.Hour,
 			AutoOffFor:    time.Hour, // ends by itself: an attacker cannot keep the relay closed for good
-			AutoOffSoft:   true, // running rooms go on, nobody new gets in
+			AutoOffSoft:   true,      // running rooms go on, nobody new gets in
 			StateFile:     "auto-off.json",
 			BanKeep:       24 * time.Hour,
 			IPv6Wide:      4,
@@ -680,17 +680,21 @@ func (h *Hub) handshake(ctx context.Context, conn *websocket.Conn, c *Client) (r
 	c.sendJSON(ctrlOut{Type: "welcome", Version: Version})
 	var challenge []byte // nil: no proof asked for yet
 	bits := 0
+	asked := "" // the room the proof was asked for: the second "enter" must name the same one
 	for {
 		hello, err := readJSON(ctx, conn, time.Until(deadline))
 		if err != nil {
 			select {
 			case <-c.done: // closed by the relay itself (shutdown): not the client's fault
 			default:
-				// A page closed while it solved the proof of work is no offence either (its
-				// attempts are limited by the join and connection rates all the same).
-				if challenge == nil || websocket.CloseStatus(err) == -1 {
-					h.guard.Strike(ip, "broken handshake")
+				// Leaving without answering the proof of work is a strike too: "proof" tells that
+				// the room does not exist, so asking and leaving would be a free guess of a room
+				// name. A page closed while it solved the proof costs one strike of 20.
+				reason := "broken handshake"
+				if challenge != nil {
+					reason = "proof of work not answered"
 				}
+				h.guard.Strike(ip, reason)
 			}
 			conn.Close(websocket.StatusPolicyViolation, "expected enter")
 			return nil, "", false
@@ -701,6 +705,9 @@ func (h *Hub) handshake(ctx context.Context, conn *websocket.Conn, c *Client) (r
 			err = errProtocol
 		case name == "":
 			err = errNoName
+		}
+		if err == nil && challenge != nil && name != asked {
+			err = errOtherRoom // a second guess on the same connection would cost no attempt
 		}
 		if err != nil {
 			h.guard.Strike(ip, "invalid requests")
@@ -729,6 +736,7 @@ func (h *Hub) handshake(ctx context.Context, conn *websocket.Conn, c *Client) (r
 			}
 			challenge = make([]byte, 16)
 			_, _ = rand.Read(challenge)
+			asked = name
 			bits = h.powBits(ip) // fixed from here on, whatever happens until the answer
 			c.sendJSON(ctrlOut{Type: "proof", Challenge: hex.EncodeToString(challenge), Bits: bits})
 			continue
@@ -989,6 +997,7 @@ func readJSON(ctx context.Context, conn *websocket.Conn, timeout time.Duration) 
 
 var (
 	errProtocol    = errors.New("expected enter")
+	errOtherRoom   = errors.New("one room per connection: enter the same room again with the proof of work")
 	errFull        = errors.New("The room is full.")
 	errTooMany     = errors.New("The relay has no free rooms, please try later.")
 	errNoName      = errors.New("Enter a room name.")
@@ -1277,7 +1286,7 @@ func (h *Hub) sweep(now time.Time) {
 	h.creates.Forget(10 * time.Minute)
 	h.joins.Forget(10 * time.Minute)
 	h.guard.Forget()
-	h.guard.Off() // an auto-off whose time is over ends (and is logged) also when nobody connects
+	h.guard.Off()       // an auto-off whose time is over ends (and is logged) also when nobody connects
 	h.budget.state(now) // a new day is noticed (and logged) also when nobody connects
 	if line := h.hourlyStatus(now); line != "" {
 		log.Print(line)
