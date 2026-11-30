@@ -124,6 +124,48 @@ RunThemAll: click **Multiplayer** at the top right of the page and enter the rel
 go run . -config config.dev.json     # ws://localhost:8090, any page, no limits for this computer, no files written
 ```
 
+## On Azure (Container Apps)
+
+The quickest way to a public relay without a server of your own: Azure runs the image, adds TLS
+and gives the relay an address (`wss://blindswitch.….azurecontainerapps.io`). Not tested for long.
+
+```
+azure\deploy.cmd          create the relay (once); prints its address
+azure\update.cmd          update to the newest release (or: update.cmd 1.0.1) and apply config.json
+azure\status.cmd          does it run right now? (no instance: stopped, nobody plays)
+azure\logs.cmd            the relay's log, live
+azure\logs.cmd system     Azure's log about the app: started, stopped, scaled
+azure\logs.cmd history    the relay's log of the last 24 hours (also while it is stopped)
+```
+
+- Needs the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and an Azure
+  subscription. Nothing secret is in the scripts: you log in with `az login`.
+- **Settings of the app** (name, region, size): `azure\settings.cmd`.
+- **Settings of the relay:** `azure\config.json`, all fields written out. It is
+  `config.example.json` with these changes:
+
+  | Field | Value | Why |
+  |---|---|---|
+  | `origins` | `["ralf1108.github.io"]` | only RunThemAll's page may use the relay: put your own page here |
+  | `trustProxy` | `true` | the relay is only reachable through Azure's ingress, which adds `X-Forwarded-For` |
+  | `rooms.max` | `50` | sized for the small container |
+  | `connections.max` | `200` | 0.25 vCPU carries about 175 players ([Performance](performance.md)) |
+  | `connections.queueTotal` | `"64MB"` | the container has 0.5 GB of memory |
+  | `log.rooms` | `true` | rooms and players in the log (joined, left with duration and traffic): no addresses, see [Log](protection.md#log) |
+
+  After a change run `azure\update.cmd`: it hands the file to Azure (as `/config/config.json` in
+  the container) and the relay starts again.
+- **Logs:** Azure keeps what the relay logs in a Log Analytics workspace (created with the app;
+  31 days, the first 5 GB a month are free, the relay writes far less).
+- **Ban list and auto-off state** are lost when the container starts again (no volume on `/data`).
+- **Cost:** a subscription has a free grant per month; with 0.25 vCPU and 0.5 GB that is about
+  200 hours of running time. With `MIN=0` the relay only runs while somebody is connected (the
+  first player waits a few seconds for it to start).
+- **Keep `MAX=1`:** rooms are in memory, two instances would not see each other's rooms.
+- **Port:** the relay listens on 8090 inside the container (`--target-port 8090`); from outside
+  it is reached on 443 (`wss://`) like every web page.
+- An update restarts the relay: running games end, the players enter their rooms again.
+
 ## Keep an eye on it
 
 - `GET /healthz` for monitoring: [Settings, Monitoring](configuration.md#monitoring-healthz).

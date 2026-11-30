@@ -1,0 +1,14 @@
+@echo off
+rem Settings of the Azure Container App, used by the other scripts in this folder.
+set NAME=blindswitch
+set GROUP=blindswitch-rg
+set LOCATION=westeurope
+set IMAGE=ghcr.io/ralf1108/blindswitch
+rem 0.25 vCPU and 0.5 GB: the free grant of a subscription lasts about 200 hours a month.
+set CPU=0.25
+set MEMORY=0.5Gi
+rem MIN 0: stops when nobody plays (free, the first player waits a few seconds); 1: always on.
+rem MAX must stay 1: rooms are in memory, two instances would not see each other's rooms.
+set MIN=0
+set MAX=1
+exit /b 0
