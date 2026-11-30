@@ -30,13 +30,13 @@ func TestConfigDefaultsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.BytePerSec != 64<<10 || cfg.Guard.VolumeBytes != 200<<20 || cfg.Guard.BanTime != 10*time.Minute ||
-		cfg.Guard.AutoOffBans != 10 || cfg.MaxMembers != 8 || cfg.LAN.String() != "192.168.77.0/24" ||
+		cfg.Guard.AutoOffBans != 10 || cfg.MaxMembers != 8 || cfg.LAN.IsValid() ||
 		cfg.RoomIdle != 15*time.Minute || cfg.PowBusy != 30 || cfg.QueueTotal != 256<<20 || cfg.DayBytes != 1<<30 ||
 		cfg.Guard.IPv6Wide != 4 || cfg.LogRooms {
 		t.Fatalf("defaults changed on the way: %+v", cfg)
 	}
 	for _, want := range []string{`"perSecond": "64KB"`, `"volume": "200MB"`, `"time": "10m"`, `"maxBans": 10`,
-		`"idle": "15m"`, `"proofOfWorkBusy": 30`, `"queueTotal": "256MB"`, `"perDay": "1GB"`, `"ipv6Wide": 4`, `"rooms": false`} {
+		`"idle": "15m"`, `"proofOfWorkBusy": 30`, `"queueTotal": "256MB"`, `"perDay": "1GB"`, `"ipv6Wide": 4`, `"rooms": false`, `"dhcp": "off"`} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("printed config lacks %s:\n%s", want, data)
 		}
@@ -53,7 +53,7 @@ func TestConfigPartialFile(t *testing.T) {
 		"bans": {"time": "5m", "factor": 2, "exempt": ["192.168.0.0/16"], "ipv6Wide": 0},
 		"autoOff": {"maxBans": 3, "window": 600},
 		"log": {"rooms": true},
-		"lan": "off"
+		"dhcp": "192.168.77.0/24"
 	}`))
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestConfigPartialFile(t *testing.T) {
 	if !cfg.TrustProxy || len(cfg.Origins) != 2 || cfg.MaxMembers != 4 || cfg.MaxRooms != 1000 ||
 		cfg.BytePerSec != 32<<10 || cfg.Guard.VolumeBytes != 100<<20 || cfg.Guard.BanTime != 5*time.Minute ||
 		cfg.Guard.BanFactor != 2 || len(cfg.Guard.BanExempt) != 1 || cfg.Guard.AutoOffBans != 3 ||
-		cfg.Guard.AutoOffWindow != 10*time.Minute || cfg.LAN.IsValid() ||
+		cfg.Guard.AutoOffWindow != 10*time.Minute || cfg.LAN.String() != "192.168.77.0/24" ||
 		cfg.RoomIdle != 0 || cfg.PowBusy != 100 || cfg.QueueTotal != 0 || cfg.DayBytes != 3<<29 || cfg.Guard.IPv6Wide != 0 ||
 		!cfg.LogRooms || cfg.PowBits != 18 || cfg.RoomTTL != 12*time.Hour {
 		t.Fatalf("partial config: %+v", cfg)

@@ -77,7 +77,8 @@ type Config struct {
 	// of a public relay should not record who played when.
 	LogRooms bool
 
-	// Network of every room for the DHCP server (PCs with a network card); invalid: no DHCP.
+	// Network of every room for the DHCP server (PCs with a network card that send plain frames);
+	// invalid (the default): no DHCP server.
 	LAN netip.Prefix
 
 	// Connections per address, strikes and bans (guard.go).
@@ -108,7 +109,6 @@ func DefaultConfig() Config {
 		PowBits:         18,
 		PowBusy:         30,
 		DayBytes:        1 << 30, // for a start: about 10 Doom players (10 KB/s each) for 3 hours
-		LAN:             netip.MustParsePrefix("192.168.77.0/24"),
 		Guard: GuardConfig{
 			MaxConns:      2000,
 			MaxConnsPerIP: 20, // a LAN party of 8 behind one router: control socket + Ethernet port each

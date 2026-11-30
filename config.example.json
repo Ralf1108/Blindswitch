@@ -62,5 +62,5 @@
   "log": {
     "rooms": false
   },
-  "lan": "192.168.77.0/24"
+  "dhcp": "off"
 }

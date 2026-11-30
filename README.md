@@ -52,7 +52,8 @@ What it sees and what it does not:
   and password), so a wrong password is simply another room.
 - **Three ways to send:** binary packets to one member or to everybody, small JSON messages, and
   a second WebSocket per member as the network cable of an emulated PC (Ethernet frames through
-  a learning switch; an optional DHCP server for clients that do not encrypt).
+  a learning switch; an optional DHCP server for clients that send plain, unencrypted frames:
+  encrypting clients answer DHCP in the browser themselves).
 - **One static binary,** no database, everything in memory; a pure switch: no game logic and **no
   gateway to the internet**. Data only goes between the members of a room.
 - **Protected against abuse:** limits per member and per address, a cap on connections and queued
@@ -214,7 +215,7 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `autoOff.mode` | `"soft"` | `"soft"`: running games go on, nobody new gets in; `"hard"`: every connection is closed |
 | `autoOff.stateFile` | `"auto-off.json"` | records an auto-off, so it lasts over a restart; `""`: not kept |
 | `log.rooms` | `false` | log lines about rooms and peers (joined, left with its traffic, closed, Ethernet port opened); off: only the start, bans, auto-off and warnings are logged |
-| `lan` | `"192.168.77.0/24"` | network of every room for the DHCP server (/16 to /28); `"off"`: no DHCP |
+| `dhcp` | `"off"` | DHCP server in every room for clients that send plain frames: its network (/16 to /28), e.g. `"192.168.77.0/24"`; `"off"`: no DHCP server. Clients that encrypt (RunThemAll) cannot use it and answer DHCP themselves |
 
 `GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"connections":…,"banned":…,"trafficToday":…,"proofOfWork":{"bits":18,"roomsLastMinute":…}}`
 (`bits`: what a new room costs now; more than `rooms.proofOfWork` means the relay is busy)

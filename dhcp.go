@@ -10,9 +10,10 @@ import (
 )
 
 // A small DHCP server in every room, so the PCs in a room (v86) get IP addresses without any
-// setup: the room is one LAN, by default 192.168.77.0/24. The server is a virtual host on the
-// switch (address .1); it answers DHCP and ARP for its own address and nothing else. There is
-// no router and no DNS: the LAN only reaches the other players.
+// setup: the room is one LAN, e.g. 192.168.77.0/24 (config "dhcp", off by default). It only
+// helps clients that send plain frames: encrypted frames cannot be read, so it never sees them.
+// The server is a virtual host on the switch (address .1); it answers DHCP and ARP for its own
+// address and nothing else. There is no router and no DNS: the LAN only reaches the other players.
 
 // serverMAC is the MAC address of the virtual DHCP server (locally administered).
 var serverMAC = [6]byte{0x02, 0x52, 0x54, 0x41, 0x00, 0x01}
@@ -37,7 +38,7 @@ func ParseLAN(s string) (netip.Prefix, error) {
 	}
 	p, err := netip.ParsePrefix(s)
 	if err != nil || !p.Addr().Is4() || p.Bits() < 16 || p.Bits() > 28 {
-		return netip.Prefix{}, fmt.Errorf("-lan: an IPv4 network from /16 to /28 is needed, e.g. 192.168.77.0/24")
+		return netip.Prefix{}, fmt.Errorf("an IPv4 network from /16 to /28 (e.g. \"192.168.77.0/24\") or \"off\" is needed")
 	}
 	return p.Masked(), nil
 }
