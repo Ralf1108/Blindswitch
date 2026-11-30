@@ -1,5 +1,4 @@
 # Vet, test and build on every push and pull request.
-# (Runs once this directory is the root of its own repository, see MOVING.md.)
 name: CI
 on:
   push:

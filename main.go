@@ -1,4 +1,5 @@
-// BlindSwitch: rooms for browsers, packets, JSON messages and a virtual Ethernet switch (made for RunThemAll).
+// BlindSwitch: rooms for browsers, packets, JSON messages and a virtual Ethernet switch (made for
+// RunThemAll, https://github.com/Ralf1108/RunThemAll).
 //
 // Browsers cannot open raw TCP/UDP sockets, so every emulator sends its network packets
 // to this relay over a WebSocket and the relay passes them on to the other members of the

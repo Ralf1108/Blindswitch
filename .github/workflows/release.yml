@@ -1,6 +1,5 @@
 # A tag v* builds the relay for Linux, Windows and macOS, attaches the binaries with checksums to
 # a GitHub release and pushes a Docker image to ghcr.io/<owner>/<repo>.
-# (Runs once this directory is the root of its own repository, see MOVING.md.)
 name: Release
 on:
   push:

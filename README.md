@@ -1,30 +1,82 @@
 # BlindSwitch
 
-A small WebSocket server that lets browsers talk to each other in **rooms**. Browsers cannot open
-raw TCP or UDP sockets or accept connections, so every page sends its data to this relay, and the
-relay passes it on to the other members of the same room: binary packets, small JSON messages,
-and Ethernet frames through a virtual switch (with an optional DHCP server) for emulated PCs.
+**A blind WebSocket relay for browsers: rooms, packets and a virtual Ethernet switch.
+End-to-end encrypted by the clients, it cannot see what it forwards.**
 
-- One static binary, no database, no file storage, everything in memory.
-- A pure switch: no game logic, **no gateway to the internet**. Data only goes between the members
-  of a room.
-- Rooms by name: whoever enters a name first creates the room, the others join it; up to 8
+Browsers cannot talk to each other directly: no raw TCP or UDP sockets, no listening for
+connections. BlindSwitch is the meeting point in between. Every page connects to it over a
+WebSocket, enters a **room**, and from then on the relay passes everything on to the other members
+of that room: binary packets, small JSON messages, and Ethernet frames of emulated PCs through a
+virtual switch. That is enough for a LAN party of DOS games, two console emulators playing in
+lockstep, or two virtual PCs pinging each other, all in the browser.
+
+The relay is built to be **untrusted**. The clients seal everything before it leaves the browser,
+so BlindSwitch only switches boxes it cannot open: it learns who is in which room and how much
+they send, never what.
+
+```mermaid
+flowchart LR
+    subgraph A["Browser of Alice"]
+        GA["game / emulator"] --> EA["encrypts<br/>(keys stay in the browser)"]
+    end
+    subgraph B["Browser of Bob"]
+        EB["decrypts"] --> GB["game / emulator"]
+    end
+    subgraph C["Browser of Carol"]
+        EC["decrypts"] --> GC["game / emulator"]
+    end
+    subgraph S["BlindSwitch (relay server)"]
+        R["room 3f9a…<br/>(an ID, not a name)"]
+        SW["virtual Ethernet switch<br/>(by MAC address)"]
+    end
+    EA -- "WebSocket: sealed packets 🔒" --> R
+    R -- "🔒" --> EB
+    R -- "🔒" --> EC
+    EA -. "sealed Ethernet frames 🔒" .-> SW
+    SW -.-> EB
+```
+
+What it sees and what it does not:
+
+| BlindSwitch sees | BlindSwitch does not see |
+|---|---|
+| IP addresses, times, how much each member sends | game data, chat, Ethernet payload (sealed) |
+| a room ID chosen by the clients (e.g. a hash of name and password) | room names, passwords, player names |
+| receiver of a packet (one member or everybody), MAC addresses of frames | anything inside a packet or frame |
+
+## Features
+
+- **Rooms by ID:** whoever enters an ID first creates the room, the others join it; up to 8
   members by default; the first member is the host. The relay knows **no passwords**: a room is
-  its name. Clients that want a closed room put a secret into the name (RunThemAll sends an ID
-  derived from room name and password).
-- Built to be **untrusted**: clients should encrypt end to end, the relay never needs to look into
-  packets and messages. It does not know what it passes on.
-- Protected against abuse: rate limits per member and per address, connection limits, a proof of
-  work for new rooms, a traffic budget per day, strikes and temporary bans
+  its ID. Clients that want a closed room derive the ID from a secret (RunThemAll: from room name
+  and password), so a wrong password is simply another room.
+- **Three ways to send:** binary packets to one member or to everybody, small JSON messages, and
+  a second WebSocket per member as the network cable of an emulated PC (Ethernet frames through
+  a learning switch; an optional DHCP server for clients that do not encrypt).
+- **One static binary,** no database, everything in memory; a pure switch: no game logic and **no
+  gateway to the internet**. Data only goes between the members of a room.
+- **Protected against abuse:** limits per member and per address, a cap on connections and queued
+  data, a proof of work for new rooms that gets harder under load, a traffic budget per day, idle
+  rooms closed, strikes and temporary bans (IPv6 per network), an automatic emergency stop
   ([Limits and bans](#limits-and-bans)).
+- **Polite:** before it closes a connection itself (restart, idle room) it tells the client why.
 
 Made for [RunThemAll](https://github.com/Ralf1108/RunThemAll) (DOS, Windows, console and PC
-emulators in the browser playing over a virtual LAN), but nothing in it is specific to emulators:
-any browser application that needs rooms and a packet relay can use it. The protocol is in
-**[SPECIFICATION.md](SPECIFICATION.md)**.
+emulators in the browser playing over a virtual LAN; its encryption is described in
+[multiplayer-encryption.md](https://github.com/Ralf1108/RunThemAll/blob/main/docs/multiplayer-encryption.md)),
+but nothing in it is specific to emulators: any browser application that needs rooms and a packet
+relay can use it. The protocol is in **[SPECIFICATION.md](SPECIFICATION.md)**.
 
 Status: **beta**. Tested with two to three browsers per room, a load test with 3000 simulated
 players, and a malicious-relay test of RunThemAll's end-to-end encryption; no long public operation yet.
+
+## Quick start
+
+```sh
+docker run -p 8090:8090 ghcr.io/ralf1108/blindswitch      # after the first release
+# or from source (Go 1.24):
+go run . -config config.dev.json                         # ws://localhost:8090, any page, no limits for this computer
+```
 
 ## Run it
 
@@ -109,7 +161,8 @@ within about a second. Rooms are in memory only: after a restart they are gone, 
 enter them again.
 
 RunThemAll: click **Multiplayer** at the top right of the page and enter the relay address under
-*Server* (`wss://relay.example.org`, or `ws://localhost:8090` for a local test).
+*Server* (`wss://relay.example.org`, or `ws://localhost:8090` for a local test). The file
+`config.prod.json` is the configuration for a relay that serves RunThemAll's page only.
 
 ### Settings (config.json)
 
@@ -342,7 +395,8 @@ go vet ./... && go test ./...
 
 The tests start the relay in-process and check rooms, the proof of work, limits, bans, packets,
 the switch and DHCP. Clients that encrypt can be tested against a running relay; RunThemAll's tests
-(`npm run test:netplay` there) include a malicious relay that attacks the encryption.
+(`npm run test:netplay` in [RunThemAll](https://github.com/Ralf1108/RunThemAll), with this relay
+on `ws://localhost:8090`) include a malicious relay that attacks the encryption.
 
 Local relay for development: `go run . -config config.dev.json`. The version comes from the build: `go build -ldflags "-X main.Version=1.2.3"`.
 
@@ -351,8 +405,10 @@ Local relay for development: `go run . -config config.dev.json`. The version com
 `.github/workflows/` holds a CI workflow (vet, test, build on every push) and a release workflow:
 a tag `v*` builds binaries for Linux, Windows and macOS (amd64 and arm64) with the tag as
 version, attaches them with checksums to a GitHub release, and pushes a Docker image to the
-GitHub container registry (`ghcr.io/<owner>/<repo>:<version>` and `:latest`). The workflows only
-run when this directory is the root of its own repository (see [MOVING.md](MOVING.md)).
+GitHub container registry (`ghcr.io/ralf1108/blindswitch:<version>` and `:latest`). First
+release: allow Actions to write (*Settings → Actions → General → Workflow permissions → Read and
+write*), then `git tag v1.0.0 && git push origin v1.0.0`; make the package public under
+*Packages → Package settings* so others can pull it.
 
 ## Licence
 

@@ -1,4 +1,4 @@
-module github.com/Ralf1108/RunThemAll/blindswitch
+module github.com/Ralf1108/Blindswitch
 
 go 1.24
 
