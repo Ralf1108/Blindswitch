@@ -212,7 +212,7 @@ func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (releas
 		return g.track(key, cancel), nil // never limited, but closed by a hard auto-off
 	}
 	g.mu.Lock()
-	full := g.cfg.MaxConns > 0 && g.total >= g.cfg.MaxConns && !member
+	full := g.fullLocked(member)
 	g.mu.Unlock()
 	if full {
 		return nil, errBusy // nobody's fault: no strike
@@ -221,20 +221,37 @@ func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (releas
 		g.Strike(ip, "too many new connections")
 		return nil, errConnRate
 	}
+	// Checked again and counted under one lock: connections that arrive at the same moment
+	// cannot all pass the check before any of them is counted.
 	g.mu.Lock()
-	set := g.conns[key]
-	if g.cfg.MaxConnsPerIP > 0 && len(set) >= g.cfg.MaxConnsPerIP {
+	if g.fullLocked(member) {
+		g.mu.Unlock()
+		return nil, errBusy
+	}
+	if g.cfg.MaxConnsPerIP > 0 && len(g.conns[key]) >= g.cfg.MaxConnsPerIP {
 		g.mu.Unlock()
 		g.Strike(ip, "too many connections")
 		return nil, errTooManyConns
 	}
+	release = g.trackLocked(key, cancel)
 	g.mu.Unlock()
-	return g.track(key, cancel), nil
+	return release, nil
+}
+
+// fullLocked: the relay has MaxConns connections open (g.mu held).
+func (g *Guard) fullLocked(member bool) bool {
+	return g.cfg.MaxConns > 0 && g.total >= g.cfg.MaxConns && !member
 }
 
 // track remembers an open connection (to close it on a ban or auto-off).
 func (g *Guard) track(key string, cancel context.CancelFunc) func() {
 	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.trackLocked(key, cancel)
+}
+
+// trackLocked: track with g.mu held.
+func (g *Guard) trackLocked(key string, cancel context.CancelFunc) func() {
 	set := g.conns[key]
 	if set == nil {
 		set = map[*guardConn]struct{}{}
@@ -243,7 +260,6 @@ func (g *Guard) track(key string, cancel context.CancelFunc) func() {
 	gc := &guardConn{cancel: cancel}
 	set[gc] = struct{}{}
 	g.total++
-	g.mu.Unlock()
 	return func() {
 		g.mu.Lock()
 		g.total--

@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -102,6 +104,41 @@ func TestGuardConnectionLimit(t *testing.T) {
 	dial(t, base+"/v1")
 	if _, err := tryDial(base + "/v1"); err == nil {
 		t.Fatal("third connection accepted")
+	}
+}
+
+// Connections that arrive at the same moment are counted one by one: never more than the
+// limits, neither per address nor for the whole relay.
+func TestGuardConnectionLimitConcurrent(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cfg  GuardConfig
+		want int
+	}{
+		{"per address", GuardConfig{MaxConnsPerIP: 3, ConnPerMin: 6000}, 3},
+		{"whole relay", GuardConfig{MaxConns: 5, ConnPerMin: 6000}, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewGuard(tc.cfg)
+			var wg sync.WaitGroup
+			var ok atomic.Int32
+			start := make(chan struct{})
+			for i := 0; i < 200; i++ {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					<-start
+					if _, err := g.Admit("203.0.113.7", func() {}, false); err == nil {
+						ok.Add(1)
+					}
+				}()
+			}
+			close(start)
+			wg.Wait()
+			if got := int(ok.Load()); got != tc.want {
+				t.Fatalf("%d connections let in, want %d", got, tc.want)
+			}
+		})
 	}
 }
 
