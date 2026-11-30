@@ -424,6 +424,22 @@ func TestRoomNames(t *testing.T) {
 	if jc, _ := c.expect("joined"); jc.Host != ja.Peer {
 		t.Fatalf("third member: %+v", jc)
 	}
+	// Control characters (also C1, which terminals take as commands), line separators and marks
+	// that turn the direction of text are dropped, from room names and player names.
+	for _, s := range []string{"a\u009bb", "a\u202eb", "a\u2066b", "a\x00b\x7f", "a\xffb"} {
+		if got := cleanRoomName(s); got != "ab" {
+			t.Errorf("cleanRoomName(%q) = %q", s, got)
+		}
+		if got := cleanName(s); got != "ab" {
+			t.Errorf("cleanName(%q) = %q", s, got)
+		}
+	}
+	if got := cleanName("a\u2028b"); got != "ab" {
+		t.Errorf("cleanName kept a line separator: %q", got)
+	}
+	if got := cleanName("Zoë 🎮"); got != "Zoë 🎮" {
+		t.Errorf("cleanName dropped letters: %q", got)
+	}
 	long := dial(t, url)
 	long.sendJSON(map[string]string{"type": "enter", "room": strings.Repeat("x", 40)})
 	if jl, _ := long.expect("joined"); jl.Room != strings.Repeat("x", 32) {

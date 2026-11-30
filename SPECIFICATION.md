@@ -109,7 +109,8 @@ The whole handshake, the proof of work included, must be done within `connection
     Addresses in `bans.exempt` pay no a.
 
   The bits are fixed when the `proof` message is sent. Clients must take `bits` from the message.
-- `room`: the room name. Up to 32 printable characters (more are cut off), whitespace collapsed
+- `room`: the room name. Up to 32 printable characters (more are cut off; control characters,
+  line separators and marks that turn the direction of text are dropped), whitespace collapsed
   to single spaces, compared ignoring case; the room keeps the spelling of its creator. An empty
   name is the error `protocol`. RunThemAll sends 32 hex digits derived from room name and
   password; any other text works the same.

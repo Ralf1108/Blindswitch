@@ -17,6 +17,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 )
@@ -1187,7 +1189,7 @@ func cleanRoomName(s string) string {
 	n := 0
 	for _, f := range strings.Fields(s) {
 		for _, r := range f {
-			if r < 32 || r == 127 || n >= 32 {
+			if hidden(r) || n >= 32 {
 				continue
 			}
 			b.WriteRune(r)
@@ -1373,11 +1375,19 @@ func (h *Hub) Shutdown(wait time.Duration) {
 	}
 }
 
+// hidden: characters that do not belong in a name: control characters (C0, DEL and C1, which
+// terminals take as commands), line and paragraph separators, and the marks that turn the
+// direction of text (they make a name in a log line or on a page read differently).
+func hidden(r rune) bool {
+	return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) ||
+		unicode.In(r, unicode.Zl, unicode.Zp) || r == utf8.RuneError
+}
+
 func cleanName(s string) string {
 	s = strings.TrimSpace(s)
 	var b strings.Builder
 	for _, r := range s {
-		if r >= 32 && r != 127 {
+		if !hidden(r) {
 			b.WriteRune(r)
 		}
 		if b.Len() >= 32 {
