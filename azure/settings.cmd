@@ -11,4 +11,6 @@ rem MIN 0: stops when nobody plays (free, the first player waits a few seconds);
 rem MAX must stay 1: rooms are in memory, two instances would not see each other's rooms.
 set MIN=0
 set MAX=1
+rem Most log data Azure keeps per day, in GB (at least 0.023). The relay writes a few MB at most.
+set LOG_GB_PER_DAY=0.1
 exit /b 0

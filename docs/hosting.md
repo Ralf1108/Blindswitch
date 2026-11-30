@@ -156,7 +156,9 @@ azure\logs.cmd history    the relay's log of the last 24 hours (also while it is
   After a change run `azure\update.cmd`: it hands the file to Azure (as `/config/config.json` in
   the container) and the relay starts again.
 - **Logs:** Azure keeps what the relay logs in a Log Analytics workspace (created with the app;
-  31 days, the first 5 GB a month are free, the relay writes far less).
+  31 days, the first 5 GB a month are free, the relay writes far less). `deploy.cmd` sets a daily
+  cap of 0.1 GB (`LOG_GB_PER_DAY` in `settings.cmd`): over it Azure takes no more log data that
+  day, so the log can never cost money.
 - **Ban list and auto-off state** are lost when the container starts again (no volume on `/data`).
 - **Cost:** a subscription has a free grant per month; with 0.25 vCPU and 0.5 GB that is about
   200 hours of running time. With `MIN=0` the relay only runs while somebody is connected (the
