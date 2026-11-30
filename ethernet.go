@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -174,6 +175,15 @@ func ethToken(r *http.Request) (token, proto string) {
 
 const ethProtocol = "blindswitch."
 
+// maxPortsPerMember: Ethernet ports one member may have open at the same time. A PC has one;
+// the others are for a page that reconnects before the old port is gone.
+const maxPortsPerMember = 4
+
+// portsFull: the member has maxPortsPerMember Ethernet ports open (its room's mu held).
+func (c *Client) portsFull() bool {
+	return len(c.ports) >= maxPortsPerMember
+}
+
 func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 	ip := h.clientIP(r)
 	ctx, cancel := context.WithCancel(r.Context())
@@ -195,12 +205,20 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown token: enter a room first", http.StatusForbidden)
 		return
 	}
+	room := owner.room
+	room.mu.Lock()
+	full := owner.portsFull()
+	room.mu.Unlock()
+	if full {
+		h.guard.Strike(ip, "too many Ethernet ports")
+		http.Error(w, "too many Ethernet ports open for this player", http.StatusTooManyRequests)
+		return
+	}
 	conn, err := h.accept(w, r, proto)
 	if err != nil {
 		return
 	}
 	defer conn.CloseNow() // also when the guard ended the connection from inside the read loop
-	room := owner.room
 	port := &EthPort{hub: h, out: make(chan []byte, 256), done: make(chan struct{})}
 
 	room.mu.Lock()
@@ -209,10 +227,18 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 		conn.Close(websocket.StatusPolicyViolation, "left the room")
 		return
 	}
+	if owner.portsFull() { // opened at the same moment as another one
+		room.mu.Unlock()
+		conn.Close(websocket.StatusPolicyViolation, "too many Ethernet ports")
+		return
+	}
 	owner.ports = append(owner.ports, port)
 	room.mu.Unlock()
 	room.sw.add(port)
 	defer func() {
+		room.mu.Lock()
+		owner.ports = slices.DeleteFunc(owner.ports, func(p *EthPort) bool { return p == port })
+		room.mu.Unlock()
 		room.sw.remove(port)
 		port.drain() // removed from the switch: nothing is pushed any more
 		owner.hub.account(owner.ip, owner.traffic.take())

@@ -53,6 +53,8 @@ Measured with two players (bytes delivered per player, encrypted):
   - Measured, 2000 game members need about 3 CPU cores and 300 Mbit/s
     ([Performance](performance.md)); on a small server with 1–2 cores 1000 is a better value.
   - A PC in a room uses two connections (control socket and Ethernet port).
+  - Ethernet ports of members still get in when the relay is full, but at most 128 over
+    `connections.max`, and a member may have at most 4 ports open.
 
 ### Raw connections
 

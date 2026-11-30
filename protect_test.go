@@ -558,6 +558,54 @@ func TestFullRelayLetsMembersPlugIn(t *testing.T) {
 	eth.CloseNow()
 }
 
+// A member may have at most maxPortsPerMember Ethernet ports open; a closed one makes room again.
+func TestEthernetPortsPerMember(t *testing.T) {
+	base := startRelay(t, guardConfig())
+	a := dial(t, base+"/v1")
+	a.sendJSON(map[string]any{"type": "enter", "room": "pc"})
+	joined, _ := a.expect("joined")
+	var open []*websocket.Conn
+	for i := 0; i < maxPortsPerMember; i++ {
+		eth, err := tryDialEth(base, joined.Token)
+		if err != nil {
+			t.Fatalf("port %d: %v", i+1, err)
+		}
+		defer eth.CloseNow()
+		open = append(open, eth)
+	}
+	if eth, err := tryDialEth(base, joined.Token); err == nil {
+		eth.CloseNow()
+		t.Fatalf("port %d let in", maxPortsPerMember+1)
+	}
+	open[0].Close(websocket.StatusNormalClosure, "")
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		eth, err := tryDialEth(base, joined.Token)
+		if err == nil {
+			eth.CloseNow()
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no port after one was closed: %v", err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// Ethernet ports of members may go over connections.max, but only by memberReserve.
+func TestMemberReserve(t *testing.T) {
+	g := NewGuard(GuardConfig{MaxConns: 2, ConnPerMin: 60000})
+	n := 0
+	for i := 0; i < 1000; i++ {
+		if _, err := g.Admit(fmt.Sprintf("10.0.%d.%d", i/250, i%250), func() {}, true); err == nil {
+			n++
+		}
+	}
+	if n != 2+memberReserve {
+		t.Fatalf("%d member ports let in, want %d", n, 2+memberReserve)
+	}
+}
+
 // Over traffic.perDay nobody new gets in until midnight UTC; running games go on.
 func TestDayBudget(t *testing.T) {
 	cfg := guardConfig()

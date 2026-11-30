@@ -180,7 +180,8 @@ client without a `bye` and without an `error` lost the connection for another re
 ## 5. Ethernet port `/v1/eth`
 
 For emulated PCs with a network card. The port belongs to the member whose token it presents and
-closes when the member leaves. A member can open several ports.
+closes when the member leaves. A member can have up to 4 ports open at the same time; a fifth
+is refused with HTTP 429 (and a strike).
 
 - **The token** comes from `joined`. The client offers the WebSocket subprotocol
   `blindswitch.<token>` (header `Sec-WebSocket-Protocol`; in a browser:
@@ -221,7 +222,7 @@ closes when the member leaves. A member can open several ports.
 | new rooms per address | 10/min | `rate-limited` |
 | open rooms per address (created by it and not closed) | 20 | `rate-limited` |
 | attempts to enter per address (one per connection) | 30/min | `rate-limited` |
-| open connections of the whole relay (Ethernet ports of members are let in above it) | 2000 | HTTP 503 |
+| open connections of the whole relay (Ethernet ports of members are let in up to 128 above it) | 2000 | HTTP 503 |
 | TCP connections of the whole relay, WebSocket or not | `connections.max` + 256 | closed at once, without an answer |
 | connections per address not in a room yet | 10 | HTTP 429 |
 | time from connecting to being in a room | 1 min | connection closed |

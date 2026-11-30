@@ -238,9 +238,21 @@ func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (releas
 	return release, nil
 }
 
-// fullLocked: the relay has MaxConns connections open (g.mu held).
+// memberReserve: Ethernet ports of members may go this far over MaxConns, so that a game on a
+// full relay can still plug in its PCs. Less than the TCP reserve of the listener (256 over
+// MaxConns, main.go): /healthz and the answers "busy" always get through.
+const memberReserve = 128
+
+// fullLocked: the relay has MaxConns connections open; for a member's Ethernet port MaxConns
+// plus memberReserve (g.mu held).
 func (g *Guard) fullLocked(member bool) bool {
-	return g.cfg.MaxConns > 0 && g.total >= g.cfg.MaxConns && !member
+	if g.cfg.MaxConns <= 0 {
+		return false
+	}
+	if member {
+		return g.total >= g.cfg.MaxConns+memberReserve
+	}
+	return g.total >= g.cfg.MaxConns
 }
 
 // track remembers an open connection (to close it on a ban or auto-off).
