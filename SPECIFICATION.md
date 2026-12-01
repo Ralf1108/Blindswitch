@@ -26,14 +26,14 @@ settings and defaults: [Settings](docs/configuration.md); limits and bans in det
 
 | Term | Meaning |
 |---|---|
-| room | a group of up to `rooms.maxMembers` members (default 8); exists while somebody is in it, at most `rooms.ttl` (12 h), and only while something is passed on in it (`rooms.idle`, 30 min) |
+| room | a group of up to `rooms.maxMembers` members (default 8); exists while somebody is in it, at most `rooms.ttl` (12 h), and only while something is passed on in it (`rooms.idle`, 15 min) |
 | room name | what identifies a room: up to 32 characters, compared ignoring case (4.1) |
 | member | one control socket in a room |
 | peer ID | random positive 31-bit number of a member, unique on the relay |
 | host | the member that is longest in the room; when it leaves, the next one in join order |
 | num | small number of a member in the room: the smallest free one from 1 (for addresses in virtual networks) |
 | token | secret of a member that opens its Ethernet ports |
-| address | IPv4 address, or IPv6 /64 network, of a client (with `trustProxy`: last `X-Forwarded-For` entry) |
+| address | IPv4 address, or IPv6 /64 network, of a client. With `trustProxy`: the last `X-Forwarded-For` entry, if it is an IP address (a port after it is dropped); otherwise the address of the connection |
 
 ## 3. Endpoints
 
@@ -135,10 +135,10 @@ English text that can be shown to the user.
 |---|---|
 | `full` | the room has `rooms.maxMembers` members |
 | `busy` | the room does not exist and the relay has `rooms.max` rooms (sent at once, before any proof of work) |
-| `rate-limited` | too many attempts to enter (`perAddress.joinsPerMinute`) or new rooms (`perAddress.roomsPerMinute`) from this address, or `perAddress.maxRooms` (20) rooms of this address still open |
+| `rate-limited` | too many attempts to enter (`perAddress.joinsPerMinute`) or new rooms (`perAddress.roomsPerMinute`) from this address, or `perAddress.maxRooms` (20) rooms of this address still open (IPv6: twice that for a whole /48, 6.1) |
 | `proof-of-work` | the second `enter` for a new room without a valid `pow` |
 | `banned` | the address is banned; the message says until when (sent only while the address does not hammer the relay, otherwise HTTP 403) |
-| `protocol` | no valid handshake: the first message is not `enter`, or the room name is empty |
+| `protocol` | no valid handshake: the first message is not `enter`, the room name is empty, or the second `enter` names another room than the first |
 
 ### 4.3 In the room
 
@@ -152,7 +152,9 @@ English text that can be shown to the user.
 | client → relay | `{"type":"leave"}` | leaves the room (closing the socket does the same) |
 | relay → client | `{"type":"bye","code":"…","message":"…"}` | the relay closes this connection now (4.4) |
 
-- A packet or message to an unknown peer, or to the sender itself, is dropped.
+- A packet or message to an unknown peer, or to the sender itself, is dropped. So is a binary
+  message shorter than 4 bytes; like every message that is not passed on, it still counts
+  against the limits of the sender (6.1).
 - Packets and messages of one sender arrive in the order sent (one WebSocket per member); there is
   no order between different senders.
 - Every member (and every Ethernet port) has a send queue of at most 256 messages and
@@ -174,7 +176,7 @@ and then closes the WebSocket. `message` is one English sentence that can be sho
 
 | Code | Reason | What a client can do |
 |---|---|---|
-| `idle` | nothing was passed on in the room for `rooms.idle` (30 min) | enter again when the player comes back |
+| `idle` | nothing was passed on in the room for `rooms.idle` (15 min) | enter again when the player comes back |
 | `expired` | the room is older than `rooms.ttl` (12 h) | enter again: the room is created anew |
 | `restart` | the relay is shutting down (it sends this to every control socket, also to those not in a room yet) | connect again after a moment |
 
@@ -193,19 +195,21 @@ is refused with HTTP 429 (and a strike).
   `new WebSocket(url, "blindswitch." + token)`), and the relay selects exactly this subprotocol in
   its answer. The token is not part of the URL: URLs end up in proxy logs and browser
   histories. `?token=` is not read. Without a known token the answer is HTTP 403 (and a strike).
-- Every binary message is one Ethernet frame (at least 14 bytes; text messages are ignored).
+- Every binary message is one Ethernet frame (at least 14 bytes). Text messages are not passed
+  on, but they count against the member's limits.
 - The room is a **switch**: it learns the source MAC address of every frame (at most 256 addresses per
   room), sends frames to a known destination MAC only to its port, and
   frames to unknown, broadcast or multicast destinations to all other ports of the room.
 - Only the destination and source MAC addresses (bytes 0–11) are read for switching. Clients may
   encrypt everything after them; the relay does not care.
 - **DHCP server** (only when `dhcp` names a network; default `"off"`): a virtual host with the
-  address .1 of the network in `dhcp` (e.g. 192.168.77.0/24) and MAC `02:52:54:41:00:01` answers DHCP (DISCOVER, REQUEST,
-  INFORM, RELEASE) and ARP for its own address. Addresses from .10 on (.2 on networks smaller than
-  /26), one per MAC address, for the life of the room, at most 256 per room; lease time 24 h;
-  subnet mask, no router, no DNS; leases are logged only with `log.rooms`. Frames it cannot read are switched normally, so clients that encrypt frames simply do not
-  use it: they answer DHCP for their own PC themselves (RunThemAll does, with the same server
-  address 192.168.77.1).
+  address .1 of the network in `dhcp` (e.g. 192.168.77.0/24) and MAC `02:52:54:41:00:01` answers
+  DHCP (DISCOVER, REQUEST, INFORM, RELEASE) and ARP for its own address. Addresses from .10 on
+  (.2 on networks smaller than /26), one per MAC address, for the life of the room, at most 256 per
+  room; lease time 24 h; subnet mask, no router, no DNS; leases are logged only with `log.rooms`.
+  Frames it cannot read are switched normally, so clients that encrypt frames simply do not use
+  it: they answer DHCP for their own PC themselves (RunThemAll does, with the same server address
+  192.168.77.1). It is off by default for that reason: the only client so far encrypts.
 - Traffic of Ethernet ports counts towards the member's limits (6.1).
 - A port gets no `bye`: it closes with the member's control socket.
 
@@ -223,11 +227,12 @@ is refused with HTTP 429 (and a strike).
 | members per room | 8 | `full` |
 | rooms | 1000 | `busy` |
 | room lifetime | 12 h | room closed, members get `bye` `expired` |
-| time in a room without anything passed on | 30 min | room closed, members get `bye` `idle` |
+| time in a room without anything passed on | 15 min | room closed, members get `bye` `idle` |
 | new rooms per address | 10/min | `rate-limited` |
 | open rooms per address (created by it and not closed) | 20 | `rate-limited` |
 | attempts to enter per address (one per connection) | 30/min | `rate-limited` |
 | open connections of the whole relay (Ethernet ports of members are let in up to 128 above it) | 2000 | HTTP 503 |
+| Ethernet ports per member at the same time | 4 | HTTP 429 |
 | TCP connections of the whole relay, WebSocket or not | `connections.max` + 256 | closed at once, without an answer |
 | connections per address not in a room yet | 10 | HTTP 429 |
 | time from connecting to being in a room | 1 min | connection closed |
@@ -251,10 +256,11 @@ come up to a second late.
 ### 6.2 Strikes and bans
 
 An address gets a strike for: a rate limit hit (rooms, attempts to enter, connections), a broken
-handshake (timeout, not JSON, not `enter`, empty room name), a missing or wrong proof of work, too
-many open rooms, too many connections waiting outside a room, an unknown Ethernet token, and every
-`messages.perSecond` messages or `traffic.perSecond` bytes dropped over the traffic limit (one
-second's worth of flooding).
+handshake (timeout, not JSON, not `enter`, empty room name, a second `enter` for another room), a
+missing or wrong proof of work, a proof of work asked for and not answered (the connection ends
+first), too many open rooms, too many connections waiting outside a room, an unknown Ethernet
+token, a fifth Ethernet port of a member, and every `messages.perSecond` messages or
+`traffic.perSecond` bytes dropped over the traffic limit (one second's worth of flooding).
 
 Strikes are a token bucket of `bans.strikes` (20) refilled over `bans.window` (10 min). When it is
 empty the address is **banned**: its open connections are closed, new ones refused, for
@@ -317,9 +323,10 @@ but it ends by itself at midnight. Meanwhile `/healthz` answers 503 with
   Clients that need more than that authenticate each other end to end.
 - **What the relay stores:** on disk only the ban list (address, time, reason; removed after
   `bans.keep`) and the auto-off state. In memory: rooms, members, rate limit and ban state, the
-  traffic of the day. Logs: bans with addresses, warnings, a status line an hour while in use
-  (numbers of rooms and players, traffic); lines about rooms and peers (room names, peer IDs,
-  traffic of a member) only with `log.rooms`.
+  traffic of the day. Logs: start and end of the relay (with its running time), bans with
+  addresses, auto-off, the traffic budget, warnings, a status line an hour while in use (numbers
+  of rooms and players, traffic); lines about rooms and peers (room names, peer IDs, traffic of a
+  member, DHCP leases) only with `log.rooms`. Player addresses are never logged, only banned ones.
 - **What the relay guarantees:** data only reaches members of the same room; a member's token is
   needed for its Ethernet ports; a sender cannot fake its peer ID (the relay sets `from` and the
   first 4 bytes). It does **not** guarantee delivery, confidentiality or integrity: a malicious
@@ -377,3 +384,21 @@ with 1–3 % artificial packet loss (`tc netem` on Linux, `clumsy` on Windows). 
 noticeably, add WebTransport for game packets and Ethernet frames (datagrams), keep the control
 messages on a reliable channel, and keep WebSocket as fallback. The message format of `/v1`
 already allows a second transport with the same rooms, packets and frames.
+
+## 10. Design decisions
+
+Decisions that shape the relay, with their reasons, so that they are not undone by accident.
+
+| Decision | Why |
+|---|---|
+| The relay knows no passwords; a room is its name | the relay is untrusted: it must not be able to read or check secrets. Clients derive the name from a secret (RunThemAll: from room name and password) |
+| WebSocket only, no WebTransport for now | runs behind every reverse proxy on port 443/TCP, simple to host; WebTransport only as a second transport when packet loss is measured to hurt (section 9) |
+| No game or application logic, no internet gateway | the relay is a switch: rooms are network segments, data stays inside |
+| DHCP server off by default | it can only answer plain frames; RunThemAll encrypts and answers DHCP in the browser |
+| Auto-off ends by itself after `autoOff.duration` (1 h) and counts bans by network | before, about 11 addresses with a few hundred cheap requests switched the relay off until the operator stepped in |
+| Limits per IPv6 /64, plus twice the limit for a whole /48 | a /64 is one home or phone; a /48 holder has 65536 of them |
+| A room stays alive by any traffic, also between members of one address | members behind one router (a LAN party) share an address; counting only traffic between addresses would close their room after `rooms.idle` |
+| `/healthz` and `/health` are public | monitoring needs them; they show numbers only, no names or addresses |
+| Player addresses are not logged, only bans | addresses are personal data; who played when is nobody's business |
+| Release only after the tests pass | binaries and Docker image both wait for the test job |
+| Go: the newest maintained release (`go.mod`: `go 1.27`, `toolchain go1.27.4`) | the relay's HTTP server and TLS come from Go's standard library; CI and release take the newest 1.27.x |
