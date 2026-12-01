@@ -13,6 +13,5 @@ echo Updating %NAME% to %IMAGE%:%VERSION% with azure\config.json ...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0apply.ps1" -Name %NAME% -Group %GROUP% -Image %IMAGE%:%VERSION% -Cpu %CPU% -Memory %MEMORY% -Min %MIN% -Max %MAX% || exit /b 1
 
 for /f "usebackq delims=" %%f in (`az containerapp show --name %NAME% --resource-group %GROUP% --query properties.configuration.ingress.fqdn --output tsv`) do set FQDN=%%f
-echo Done. Running version:
-curl -s https://%FQDN%/healthz
-echo.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0wait-version.ps1" -Address %FQDN% -Version %VERSION% || exit /b 1
+echo Done.

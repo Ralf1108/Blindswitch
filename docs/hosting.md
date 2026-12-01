@@ -167,6 +167,8 @@ azure\logs.cmd history    the relay's log of the last 24 hours (also while it is
 - **Port:** the relay listens on 8090 inside the container (`--target-port 8090`); from outside
   it is reached on 443 (`wss://`) like every web page.
 - An update restarts the relay: running games end, the players enter their rooms again.
+- `deploy.cmd` and `update.cmd` wait until the new version answers (Azure switches over about a
+  minute after the update) and say so; after 5 minutes without it they warn.
 
 ## Keep an eye on it
 

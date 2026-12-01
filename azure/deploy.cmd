@@ -19,6 +19,7 @@ call :apply || exit /b 1
 call :logcap
 
 for /f "usebackq delims=" %%f in (`az containerapp show --name %NAME% --resource-group %GROUP% --query properties.configuration.ingress.fqdn --output tsv`) do set FQDN=%%f
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0wait-version.ps1" -Address %FQDN% -Version %VERSION% || exit /b 1
 echo.
 echo Done. Address of the relay (RunThemAll: Multiplayer, Server):
 echo   wss://%FQDN%
