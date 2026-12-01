@@ -15,27 +15,9 @@ use it.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    subgraph A["Browser of Alice"]
-        GA["game / emulator"] --> EA["encrypts<br/>(keys stay in the browser)"]
-    end
-    subgraph B["Browser of Bob"]
-        EB["decrypts"] --> GB["game / emulator"]
-    end
-    subgraph C["Browser of Carol"]
-        EC["decrypts"] --> GC["game / emulator"]
-    end
-    subgraph S["BlindSwitch (relay server)"]
-        R["room 3f9a…<br/>(an ID, not a name)"]
-        SW["virtual Ethernet switch<br/>(by MAC address)"]
-    end
-    EA -- "WebSocket: sealed packets 🔒" --> R
-    R -- "🔒" --> EB
-    R -- "🔒" --> EC
-    EA -. "sealed Ethernet frames 🔒" .-> SW
-    SW -.-> EB
-```
+<a href="docs/how-it-works.svg"><img src="docs/how-it-works.svg" width="640" alt="Alice's browser encrypts; BlindSwitch passes the sealed packets and Ethernet frames on to Bob and Carol, whose browsers decrypt them"></a>
+
+*Click the picture to see it in full size.*
 
 1. Every player's page connects to the relay (over a WebSocket).
 2. The page enters a room. Whoever enters a room ID first creates the room, the others join it.

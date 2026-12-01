@@ -1,0 +1,22 @@
+%% Template of docs/how-it-works.svg, the picture under "How it works" in README.md.
+%% The README shows the SVG (a plain picture: GitHub draws Mermaid with zoom and pan buttons).
+%% The SVG is drawn by hand after this template: change both together.
+flowchart LR
+    subgraph A["Browser of Alice"]
+        GA["game / emulator"] --> EA["encrypts<br/>(keys stay in the browser)"]
+    end
+    subgraph B["Browser of Bob"]
+        EB["decrypts"] --> GB["game / emulator"]
+    end
+    subgraph C["Browser of Carol"]
+        EC["decrypts"] --> GC["game / emulator"]
+    end
+    subgraph S["BlindSwitch (relay server)"]
+        R["room 3f9a…<br/>(an ID, not a name)"]
+        SW["virtual Ethernet switch<br/>(by MAC address)"]
+    end
+    EA -- "WebSocket: sealed packets 🔒" --> R
+    R -- "🔒" --> EB
+    R -- "🔒" --> EC
+    EA -. "sealed Ethernet frames 🔒" .-> SW
+    SW -.-> EB
