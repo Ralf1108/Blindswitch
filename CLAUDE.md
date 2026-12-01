@@ -1,0 +1,61 @@
+# BlindSwitch: notes for working on it
+
+A network switch in software for browsers: rooms are virtual network segments, the relay passes
+Ethernet frames, packets and JSON messages between the members of a room without reading them
+(the clients encrypt end to end). Main user: RunThemAll (emulators in the browser, LAN parties).
+
+## Where things are
+
+- [README.md](README.md): what it is, use cases (short, for non-technical readers too)
+- [SPECIFICATION.md](SPECIFICATION.md): the protocol, limits, security model, design decisions
+  (section 10: read it before changing behaviour), WebTransport outlook (section 9)
+- [docs/](docs/): hosting (also Azure), settings, protection against abuse, performance,
+  development and releases
+- `cmd/blindswitch/`: the Go program (package `main`, tests next to the code)
+- `loadtest/`: load test; `azure/`: scripts for Azure Container Apps
+- `docs/how-it-works.mmd` is the template of `docs/how-it-works.svg` (the README picture, drawn
+  by hand): change both together, do not put Mermaid back into the README (GitHub adds zoom
+  buttons to it)
+
+## Build and test
+
+```sh
+go vet ./... && go test ./...
+go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://localhost:8090
+```
+
+- Go 1.27.4 or newer (`go.mod`: `go 1.27`, `toolchain go1.27.4`; an older Go downloads it).
+  CI and release take the newest 1.27.x. 1.27.0 to 1.27.3 have known holes in net/http.
+- Go and Docker may not be installed on the development machine; CI on GitHub runs vet, tests
+  with `-race`, govulncheck and the build on every push.
+- Every fix gets a test that fails without it.
+
+## Conventions
+
+- Docs and code comments in plain English, short sentences, bullet points; the README stays
+  short, details go to `docs/`.
+- One commit per fix or topic. Commit and push only when asked.
+- Docs and spec change in the same commit as the behaviour they describe.
+
+## Release and deployment
+
+- Release: `git tag -a v1.2.3 -m "BlindSwitch 1.2.3" && git push origin v1.2.3`. The workflow
+  tests, then builds binaries (GitHub release) and the Docker image
+  `ghcr.io/ralf1108/blindswitch` (tags `1.2.3`, `1.2`, `latest`; public, no login needed).
+- Azure Container Apps, resource group `blindswitch-se-rg`, region `swedencentral` (West Europe
+  hung while creating an environment), 0.25 vCPU, 0.5 GB, scale 0 to 1 (must stay at most 1:
+  rooms are in memory). Address: `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io`.
+- `azure\update.cmd` deploys the newest release with `azure\config.json` and waits until the new
+  version answers; `azure\status.cmd`, `azure\logs.cmd` (`system`, `history`) show the state.
+  An update restarts the relay: running games end.
+- Settings on Azure: `azure/config.json` (origins `ralf1108.github.io`, `trustProxy` true,
+  rooms.max 50, connections.max 200, `log.rooms` on). Log Analytics with a daily cap of 0.1 GB.
+
+## Open
+
+- Not tested yet: a real game with two browsers over the Azure relay.
+- Not verified: that Azure's ingress puts the real player address last in `X-Forwarded-For`
+  (look at the first real ban in the log or ban list).
+- Not checked on Azure: that open WebSockets keep the app from scaling to zero.
+- The GitHub "About" text and topics are set by hand in the repository settings.
