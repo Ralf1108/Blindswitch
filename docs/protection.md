@@ -103,7 +103,7 @@ The puzzle **gets harder** when it has to, by up to 3 bits (8 times the work):
 
 ## Strikes and bans
 
-Addresses that overdo it collect **strikes** (`guard.go`):
+Addresses that overdo it collect **strikes** (`cmd/blindswitch/guard.go`):
 
 | Strike | When |
 |---|---|

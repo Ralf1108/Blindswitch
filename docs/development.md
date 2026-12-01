@@ -6,7 +6,7 @@
 
 ```sh
 go vet ./... && go test ./...
-go run . -config config.dev.json     # local relay: ws://localhost:8090, any page, no limits for this computer
+go run ./cmd/blindswitch -config config.dev.json     # local relay: ws://localhost:8090, any page, no limits for this computer
 ```
 
 - Go 1.26 or newer. One dependency: [coder/websocket](https://github.com/coder/websocket) (ISC).
@@ -15,20 +15,24 @@ go run . -config config.dev.json     # local relay: ws://localhost:8090, any pag
 - Clients that encrypt can be tested against a running relay: RunThemAll's tests
   (`npm run test:netplay` in [RunThemAll](https://github.com/Ralf1108/RunThemAll), with this relay
   on `ws://localhost:8090`) include a malicious relay that attacks the encryption.
-- The version comes from the build: `go build -ldflags "-X main.Version=1.2.3"`.
+- The version comes from the build: `go build -ldflags "-X main.Version=1.2.3" ./cmd/blindswitch`.
 - Load test: [Performance](performance.md#run-the-load-test-yourself).
 
 ## Where things are
 
+The relay is one Go program in `cmd/blindswitch/` (package `main`, the tests next to the code):
+
 | File | What |
 |---|---|
-| `main.go` | command line, start and stop |
-| `relay.go` | rooms, members, packets and messages (control socket `/v1`) |
-| `ethernet.go` | the virtual switch (Ethernet port `/v1/eth`) |
-| `dhcp.go` | the optional DHCP server of a room |
-| `guard.go`, `limits.go` | limits, strikes, bans, auto-off |
-| `config.go` | `config.json` |
+| `cmd/blindswitch/main.go` | command line, start and stop |
+| `cmd/blindswitch/relay.go` | rooms, members, packets and messages (control socket `/v1`) |
+| `cmd/blindswitch/ethernet.go` | the virtual switch (Ethernet port `/v1/eth`) |
+| `cmd/blindswitch/dhcp.go` | the optional DHCP server of a room |
+| `cmd/blindswitch/guard.go`, `limits.go` | limits, strikes, bans, auto-off |
+| `cmd/blindswitch/config.go` | `config.json` |
+| `cmd/blindswitch/status.go` | status lines in the log |
 | `loadtest/` | the load test |
+| `azure/` | scripts to run the relay on Azure Container Apps |
 | [SPECIFICATION.md](../SPECIFICATION.md) | the protocol and what the relay guarantees |
 
 ## Releases

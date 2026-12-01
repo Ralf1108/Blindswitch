@@ -41,7 +41,7 @@ The options lock the container in, so that even a bug in the relay can do little
 [releases](https://github.com/Ralf1108/Blindswitch/releases), or build it with Go 1.26 or newer:
 
 ```sh
-go build -o blindswitch .
+go build -o blindswitch ./cmd/blindswitch
 ./blindswitch                               # listens on :8090, plain WebSocket, default settings
 ./blindswitch -print-config > config.json   # all settings with their defaults, to edit
 ./blindswitch                               # now with config.json from the working directory
@@ -121,7 +121,7 @@ RunThemAll: click **Multiplayer** at the top right of the page and enter the rel
 ## Try it on your own computer
 
 ```sh
-go run . -config config.dev.json     # ws://localhost:8090, any page, no limits for this computer, no files written
+go run ./cmd/blindswitch -config config.dev.json     # ws://localhost:8090, any page, no limits for this computer, no files written
 ```
 
 ## On Azure (Container Apps)

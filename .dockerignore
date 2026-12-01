@@ -2,5 +2,7 @@
 .github
 dist
 loadtest
-*_test.go
-*.md
+docs
+azure
+**/*_test.go
+**/*.md

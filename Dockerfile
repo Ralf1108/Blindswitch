@@ -7,8 +7,8 @@ ARG VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY *.go ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=${VERSION}" -o /blindswitch . \
+COPY cmd/blindswitch/*.go ./cmd/blindswitch/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=${VERSION}" -o /blindswitch ./cmd/blindswitch \
  && mkdir /data
 
 FROM scratch
