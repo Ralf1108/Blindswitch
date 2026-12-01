@@ -2,7 +2,7 @@
 # Settings, ban log and auto-off state live in /data (mount a volume there):
 #   docker run -v blindswitch-data:/data -p 127.0.0.1:8090:8090 blindswitch
 # with /data/config.json (optional, defaults without it).
-FROM golang:1.26-alpine AS build
+FROM golang:1.27-alpine AS build
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum ./

@@ -38,7 +38,7 @@ The options lock the container in, so that even a bug in the relay can do little
 | `--pids-limit 100` | at most 100 processes and threads in the container (the relay uses about 10–20); stops anything that would start processes without end. It does not limit the CPU |
 
 **Without Docker:** download the binary for your system from the
-[releases](https://github.com/Ralf1108/Blindswitch/releases), or build it with Go 1.26 or newer:
+[releases](https://github.com/Ralf1108/Blindswitch/releases), or build it with Go 1.27.4 or newer:
 
 ```sh
 go build -o blindswitch ./cmd/blindswitch
