@@ -883,12 +883,87 @@ func TestShutdownSaysBye(t *testing.T) {
 
 // The listener takes only so many TCP connections; WebSockets (hijacked connections) give
 // their place back when they close.
+// One address gets at most perAddr TCP connections, also ones that never send a request, so it
+// cannot hold every place of the relay; a closed one makes room again.
+func TestLimitListenerPerAddress(t *testing.T) {
+	inner, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln := newLimitListener(inner, 100, 3, nil)
+	srv := &http.Server{Handler: NewHub(guardConfig()).Routes()}
+	go srv.Serve(ln)
+	defer srv.Close()
+	addr := inner.Addr().String()
+	// answered: the relay answers a request on a new connection (else it closed it at once).
+	answered := func() bool {
+		conn, err := net.DialTimeout("tcp", addr, 2*time.Second)
+		if err != nil {
+			return false
+		}
+		defer conn.Close()
+		fmt.Fprintf(conn, "GET /healthz HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+		conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		data, _ := io.ReadAll(conn)
+		return strings.Contains(string(data), "200 OK")
+	}
+	var silent []net.Conn // connections that say nothing
+	for i := 0; i < 3; i++ {
+		conn, err := net.DialTimeout("tcp", addr, 2*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		silent = append(silent, conn)
+	}
+	open := func() int {
+		l := ln.(*limitListener)
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		return l.addrs["127.0.0.1"]
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for open() != 3 {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d connections counted, want 3", open())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if answered() {
+		t.Fatal("fourth connection of the address was answered")
+	}
+	if got := len(ln.(*limitListener).free); got != 97 {
+		t.Fatalf("%d places free, want 97: a refused connection must not use one", got)
+	}
+	silent[0].Close()
+	deadline = time.Now().Add(15 * time.Second) // the server notices within the header timeout
+	for !answered() {
+		if time.Now().After(deadline) {
+			t.Fatal("no connection after one was closed")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	// Exempt addresses and relays behind a proxy have no limit per address.
+	if key, ok := newLimitListener(inner, 0, 1, func(string) bool { return true }).(*limitListener).take(silent[1]); !ok || key != "" {
+		t.Fatalf("exempt address counted: %q %v", key, ok)
+	}
+	cfg := DefaultConfig()
+	if got := tcpPerAddress(cfg); got != cfg.Guard.MaxConnsPerIP+tcpReserve {
+		t.Fatalf("tcpPerAddress = %d", got)
+	}
+	cfg.TrustProxy = true
+	if got := tcpPerAddress(cfg); got != 0 {
+		t.Fatalf("behind a proxy: tcpPerAddress = %d, want 0", got)
+	}
+}
+
 func TestLimitListener(t *testing.T) {
 	inner, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ln := newLimitListener(inner, 2)
+	ln := newLimitListener(inner, 2, 0, nil)
 	cfg := guardConfig()
 	cfg.Origins = []string{"*"}
 	srv := &http.Server{Handler: NewHub(cfg).Routes()}
@@ -941,7 +1016,7 @@ func TestLimitListener(t *testing.T) {
 	client, server := net.Pipe()
 	defer client.Close()
 	<-ln.(*limitListener).free
-	c := &limitConn{Conn: server, free: ln.(*limitListener).free}
+	c := &limitConn{Conn: server, l: ln.(*limitListener)}
 	c.Close()
 	c.Close()
 	if free() != 2 {

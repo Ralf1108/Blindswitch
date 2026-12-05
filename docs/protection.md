@@ -63,11 +63,14 @@ Measured with two players (bytes delivered per player, encrypted):
 `connections.max` counts WebSockets. Below them the relay
 
 - takes at most `connections.max` + 256 TCP connections at the same time (more are closed at once),
+- takes at most `perAddress.maxConnections` + 16 (36) TCP connections from one address, so that
+  one address cannot hold every place with connections that say nothing. Not behind a reverse
+  proxy (`trustProxy`): there every connection comes from the proxy,
 - reads at most 8 KB of request headers and waits at most 10 seconds for them,
 - closes connections that are no WebSocket after 60 idle seconds.
 
 So connections that never ask for anything cannot use up the server. Behind a reverse proxy the
-proxy should limit connections too.
+proxy has to limit the connections of its clients itself.
 
 ### Idle rooms
 

@@ -234,6 +234,7 @@ is refused with HTTP 429 (and a strike).
 | open connections of the whole relay (Ethernet ports of members are let in up to 128 above it) | 2000 | HTTP 503 |
 | Ethernet ports per member at the same time | 4 | HTTP 429 |
 | TCP connections of the whole relay, WebSocket or not | `connections.max` + 256 | closed at once, without an answer |
+| TCP connections per address, WebSocket or not (not with `trustProxy`, not for `bans.exempt`; IPv6: twice that for a whole /48) | `perAddress.maxConnections` + 16 | closed at once, without an answer |
 | connections per address not in a room yet | 10 | HTTP 429 |
 | time from connecting to being in a room | 1 min | connection closed |
 | data waiting for one slow receiver | 1 MB | dropped |
