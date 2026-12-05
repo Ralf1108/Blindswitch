@@ -73,20 +73,32 @@ func (l *IPLimiter) Forget(idle time.Duration) {
 	}
 }
 
-// limitListener takes at most n TCP connections at the same time; more are closed at once.
-// The guard limits WebSockets; this limits the connections below them, also those that never
-// send a request.
+// limitListener takes at most n TCP connections at the same time, and at most perAddr from one
+// address; more are closed at once. The guard limits WebSockets; this limits the connections
+// below them, also those that never send a request. Without the limit per address one address
+// could hold every place with connections that say nothing (each lives up to the header timeout),
+// and nobody else would get through.
 type limitListener struct {
 	net.Listener
-	free chan struct{} // one token per connection that may still be opened
+	free    chan struct{}     // one token per connection that may still be opened; nil: no limit
+	perAddr int               // connections per address (ipKey); 0: no limit
+	exempt  func(string) bool // addresses without a limit per address (bans.exempt); may be nil
+
+	mu    sync.Mutex
+	addrs map[string]int // open connections per address, and per IPv6 /48 (wideKey)
 }
 
-func newLimitListener(l net.Listener, n int) net.Listener {
-	free := make(chan struct{}, n)
-	for range n {
-		free <- struct{}{}
+// newLimitListener: n connections in all (0: no limit), perAddr per address (0: no limit; an
+// IPv6 /48 as a whole gets wideFactor times as many).
+func newLimitListener(l net.Listener, n, perAddr int, exempt func(string) bool) net.Listener {
+	ll := &limitListener{Listener: l, perAddr: perAddr, exempt: exempt, addrs: map[string]int{}}
+	if n > 0 {
+		ll.free = make(chan struct{}, n)
+		for range n {
+			ll.free <- struct{}{}
+		}
 	}
-	return &limitListener{Listener: l, free: free}
+	return ll
 }
 
 func (l *limitListener) Accept() (net.Conn, error) {
@@ -95,11 +107,61 @@ func (l *limitListener) Accept() (net.Conn, error) {
 		if err != nil {
 			return nil, err
 		}
+		key, ok := l.take(conn)
+		if !ok {
+			conn.Close() // this address has enough connections: not even an answer
+			continue
+		}
+		if l.free == nil {
+			return &limitConn{Conn: conn, l: l, key: key}, nil
+		}
 		select {
 		case <-l.free:
-			return &limitConn{Conn: conn, free: l.free}, nil
+			return &limitConn{Conn: conn, l: l, key: key}, nil
 		default:
+			l.give(key)
 			conn.Close() // full: not even an answer, that would cost more than it is worth
+		}
+	}
+}
+
+// take counts the connection for its address. ok false: the address is at its limit. The key
+// is what give needs later ("": not counted).
+func (l *limitListener) take(conn net.Conn) (key string, ok bool) {
+	if l.perAddr <= 0 {
+		return "", true
+	}
+	host, _, err := net.SplitHostPort(conn.RemoteAddr().String())
+	if err != nil || (l.exempt != nil && l.exempt(host)) {
+		return "", true
+	}
+	key = ipKey(host)
+	wide := wideKey(key)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.addrs[key] >= l.perAddr || (wide != "" && l.addrs[wide] >= wideFactor*l.perAddr) {
+		return "", false
+	}
+	l.addrs[key]++
+	if wide != "" {
+		l.addrs[wide]++
+	}
+	return key, true
+}
+
+// give: a connection counted by take is closed.
+func (l *limitListener) give(key string) {
+	if key == "" {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, k := range []string{key, wideKey(key)} {
+		if k == "" {
+			continue
+		}
+		if l.addrs[k]--; l.addrs[k] <= 0 {
+			delete(l.addrs, k)
 		}
 	}
 }
@@ -108,12 +170,32 @@ func (l *limitListener) Accept() (net.Conn, error) {
 // upgrade to a WebSocket (the connection is hijacked then), the WebSocket library may both close.
 type limitConn struct {
 	net.Conn
-	free chan struct{}
+	l    *limitListener
+	key  string
 	once sync.Once
 }
 
 func (c *limitConn) Close() error {
 	err := c.Conn.Close()
-	c.once.Do(func() { c.free <- struct{}{} })
+	c.once.Do(func() {
+		c.l.give(c.key)
+		if c.l.free != nil {
+			c.l.free <- struct{}{}
+		}
+	})
 	return err
+}
+
+// tcpReserve: TCP connections an address may have open on top of its WebSockets
+// (perAddress.maxConnections): requests that still have to be answered (HTTP 429, /healthz).
+const tcpReserve = 16
+
+// tcpPerAddress: TCP connections one address may have open at the same time; 0: no limit.
+// Behind a reverse proxy (trustProxy) every connection comes from the proxy, so there is none:
+// the proxy has to limit its clients.
+func tcpPerAddress(cfg Config) int {
+	if cfg.TrustProxy || cfg.Guard.MaxConnsPerIP <= 0 {
+		return 0
+	}
+	return cfg.Guard.MaxConnsPerIP + tcpReserve
 }

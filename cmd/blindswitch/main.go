@@ -81,11 +81,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// The guard counts WebSockets only. This stops connections that never get that far (and
+	// hold memory and a file descriptor each); the 256 on top are for those the guard still
+	// has to answer (HTTP 503 when full, /healthz).
+	total := 0
 	if cfg.Guard.MaxConns > 0 {
-		// The guard counts WebSockets only. This stops connections that never get that far (and
-		// hold memory and a file descriptor each); the 256 on top are for those the guard still
-		// has to answer (HTTP 503 when full, /healthz).
-		ln = newLimitListener(ln, cfg.Guard.MaxConns+256)
+		total = cfg.Guard.MaxConns + 256
+	}
+	if perAddr := tcpPerAddress(cfg); total > 0 || perAddr > 0 {
+		ln = newLimitListener(ln, total, perAddr, hub.guard.exempt)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
