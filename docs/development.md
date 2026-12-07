@@ -39,8 +39,10 @@ The relay is one Go program in `cmd/blindswitch/` (package `main`, the tests nex
 
 `.github/workflows/` holds two workflows:
 
-- **CI:** vet, test and build on every push.
+- **CI:** on every push: vet, tests with the race detector, `govulncheck` (known holes in Go
+  and the dependency) and the build.
 - **Release:** a tag `v*` (e.g. `v1.2.3`)
+  - runs the tests first; nothing is published when they fail,
   - builds binaries for Linux, Windows and macOS (amd64 and arm64) with the tag as version,
   - attaches them with checksums to a GitHub release,
   - pushes a Docker image to the GitHub container registry: `ghcr.io/ralf1108/blindswitch` with
