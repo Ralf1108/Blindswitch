@@ -9,8 +9,15 @@ Ethernet frames, packets and JSON messages between the members of a room without
 - [README.md](README.md): what it is, use cases (short, for non-technical readers too)
 - [SPECIFICATION.md](SPECIFICATION.md): the protocol, limits, security model, design decisions
   (section 10: read it before changing behaviour), WebTransport outlook (section 9)
-- [docs/](docs/): hosting (also Azure), settings, protection against abuse, performance,
-  development and releases
+- [docs/](docs/):
+  - [hosting.md](docs/hosting.md): run a relay, TLS, reverse proxy, Azure
+  - [configuration.md](docs/configuration.md): every field of `config.json`, `/healthz`
+  - [protection.md](docs/protection.md): limits, proof of work, bans, traffic of the day,
+    auto-off, log
+  - [performance.md](docs/performance.md): measurements, load test
+  - [development.md](docs/development.md): build, tests, source files, releases
+- Settings files: `config.example.json` (all defaults), `config.prod.json` (public relay behind
+  a proxy), `config.dev.json` (local testing), `azure/config.json` (the Azure relay)
 - `cmd/blindswitch/`: the Go program (package `main`, tests next to the code)
 - `loadtest/`: load test; `azure/`: scripts for Azure Container Apps
 - `docs/how-it-works.mmd` is the template of `docs/how-it-works.svg` (the README picture, drawn
