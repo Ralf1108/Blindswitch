@@ -170,8 +170,9 @@ azure\logs.cmd history    the relay's log of the last 24 hours (also while it is
 
 - A subscription has a free grant per month. With 0.25 vCPU and 0.5 GB that is about 200 hours
   of running time.
-- With `MIN=0` the relay only runs while somebody is connected. The first player then waits a
-  few seconds for it to start.
+- With `MIN=0` the relay only runs while somebody is connected. The first player after a pause
+  waits for it to start: measured up to about 25 seconds. A client should wait that long before
+  it gives up. With `MIN=1` it runs all the time, for about 4–5 $ a month.
 - **Logs** go to a Log Analytics workspace (created with the app, kept 31 days, the first 5 GB a
   month are free). `deploy.cmd` sets a daily cap of 0.1 GB (`LOG_GB_PER_DAY` in `settings.cmd`),
   so the log can never cost money.
