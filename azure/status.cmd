@@ -8,7 +8,7 @@ call az account show >nul 2>&1 || call az login || exit /b 1
 
 echo App:
 call az containerapp show --name %NAME% --resource-group %GROUP% --output table ^
-  --query "{image:properties.template.containers[0].image, min:properties.template.scale.minReplicas, max:properties.template.scale.maxReplicas, state:properties.runningStatus, address:properties.configuration.ingress.fqdn}" || exit /b 1
+  --query "{image:properties.template.containers[0].image, min:properties.template.scale.minReplicas, max:properties.template.scale.maxReplicas, state:properties.runningStatus, address:properties.configuration.ingress.fqdn, public:properties.configuration.ingress.external}" || exit /b 1
 echo.
 echo Instances running now (empty: stopped, nobody plays):
 call az containerapp replica list --name %NAME% --resource-group %GROUP% --output table ^

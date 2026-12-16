@@ -13,4 +13,7 @@ set MIN=0
 set MAX=1
 rem Most log data Azure keeps per day, in GB (at least 0.023). The relay writes a few MB at most.
 set LOG_GB_PER_DAY=0.1
+rem Budget a month, in the currency of the subscription (budget.cmd): mails at 50 % and 100 %,
+rem and at 100 % the relay is taken off the internet until update.cmd switches it on again.
+set BUDGET=5
 exit /b 0

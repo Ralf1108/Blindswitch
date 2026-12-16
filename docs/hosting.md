@@ -141,6 +141,8 @@ azure\status.cmd          does it run right now? (no instance: stopped, nobody p
 azure\logs.cmd            the relay's log, live
 azure\logs.cmd system     Azure's log about the app: started, stopped, scaled
 azure\logs.cmd history    the relay's log of the last 24 hours (also while it is stopped)
+azure\budget.cmd          monthly budget: mails, and at 100 % the relay is taken off the internet
+azure\stop.cmd            take the relay off the internet by hand (update.cmd switches it on again)
 ```
 
 **Before you start**
@@ -176,6 +178,16 @@ azure\logs.cmd history    the relay's log of the last 24 hours (also while it is
 - **Logs** go to a Log Analytics workspace (created with the app, kept 31 days, the first 5 GB a
   month are free). `deploy.cmd` sets a daily cap of 0.1 GB (`LOG_GB_PER_DAY` in `settings.cmd`),
   so the log can never cost money.
+- **Pay-as-you-go has no spending limit:** over the free grant Azure bills and the relay keeps
+  running. One instance all the time costs at most about 14 $ a month; requests over 2 million a
+  month (about 0.40 $ a million) are not capped.
+- **Budget with an emergency stop:** `azure\budget.cmd` (once, after `deploy.cmd`) sets a monthly
+  budget (`BUDGET` in `settings.cmd`, 5 in the currency of the subscription):
+  - at 50 % and 100 % the owners of the subscription get a mail,
+  - at 100 % a small Logic App (`blindswitch-stop`) takes the relay off the internet: nobody
+    reaches it, it scales to zero and costs nothing more,
+  - `azure\update.cmd` switches it on again,
+  - Azure checks costs only every few hours, so the stop can come up to about a day late.
 
 **Good to know**
 
