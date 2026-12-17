@@ -42,7 +42,7 @@ The options lock the container in, so that even a bug in the relay can do little
 ### Without Docker
 
 Take the program for your system from the
-[releases](https://github.com/Ralf1108/Blindswitch/releases), or build it with Go 1.27.4 or newer:
+[releases](https://github.com/Ralf1108/Blindswitch/releases), or build it with Go 1.27.5 or newer:
 
 ```sh
 go build -o blindswitch ./cmd/blindswitch

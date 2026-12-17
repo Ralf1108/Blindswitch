@@ -39,8 +39,8 @@ go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://localhost:8090
 ```
 
-- Go 1.27.4 or newer (`go.mod`: `go 1.27`, `toolchain go1.27.4`; an older Go downloads it).
-  CI and release take the newest 1.27.x. 1.27.0 to 1.27.3 have known holes in net/http.
+- Go 1.27.5 or newer (`go.mod`: `go 1.27`, `toolchain go1.27.5`; an older Go downloads it).
+  CI and release take the newest 1.27.x. 1.27.0 to 1.27.4 have known holes in net/http and encoding/json.
 - Go and Docker may not be installed on the development machine; CI on GitHub runs vet, tests
   with `-race`, govulncheck and the build on every push.
 - Every fix gets a test that fails without it.

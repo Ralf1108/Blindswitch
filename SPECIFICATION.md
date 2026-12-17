@@ -412,4 +412,4 @@ Decisions that shape the relay, with their reasons, so that they are not undone 
 | `/healthz` and `/health` are public | monitoring needs them; they show numbers only, no names or addresses |
 | Player addresses are not logged, only bans | addresses are personal data; who played when is nobody's business |
 | Release only after the tests pass | binaries and Docker image both wait for the test job |
-| Go: the newest maintained release (`go.mod`: `go 1.27`, `toolchain go1.27.4`) | the relay's HTTP server and TLS come from Go's standard library; CI and release take the newest 1.27.x |
+| Go: the newest maintained release (`go.mod`: `go 1.27`, `toolchain go1.27.5`) | the relay's HTTP server and TLS come from Go's standard library; CI and release take the newest 1.27.x |

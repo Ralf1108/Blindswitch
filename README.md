@@ -70,7 +70,7 @@ docker run -p 8090:8090 ghcr.io/ralf1108/blindswitch
 - Try it with RunThemAll: click **Multiplayer** at the top right and enter this address under
   *Server*.
 - Without Docker: take the program for your system from the
-  [releases](https://github.com/Ralf1108/Blindswitch/releases), or run it from source (Go 1.27.4
+  [releases](https://github.com/Ralf1108/Blindswitch/releases), or run it from source (Go 1.27.5
   or newer): `go run ./cmd/blindswitch -config config.dev.json`.
 
 ## Run it
