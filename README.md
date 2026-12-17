@@ -17,7 +17,9 @@ passes their traffic on, without being able to read it.
 - **A LAN party over the internet.** Friends in different places open the same room and play old
   LAN games as if their computers stood on one switch.
 - **Your own application.** Anything in a browser that needs a shared network or a packet relay
-  between a few peers. The protocol: [SPECIFICATION.md](SPECIFICATION.md).
+  between a few peers. A ready client library for JavaScript:
+  [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) (encryption, direct WebRTC
+  links with the relay as fallback). The protocol: [SPECIFICATION.md](SPECIFICATION.md).
 
 ## How it works
 
@@ -25,9 +27,11 @@ passes their traffic on, without being able to read it.
 
 *Click the picture to see it in full size. It shows a game as an example.*
 
-1. Every page connects to the relay over a WebSocket.
+1. Every page connects to the relay over a WebSocket (`/v1`).
 2. It enters a room. Whoever comes first creates the room, the others join it.
-3. The relay passes everything on to the other members of the room.
+3. The relay passes packets and messages on to the other members of the room.
+4. A virtual PC also opens its "network cable", a second WebSocket (`/v1/eth`). The relay's
+   switch passes its Ethernet frames on by MAC address.
 
 ## What the relay sees
 
@@ -51,6 +55,10 @@ passes their traffic on, without being able to read it.
 - **Protected against abuse.** Limits, a small computing puzzle for new rooms, temporary bans, a
   traffic budget per day and an emergency stop: [Protection against abuse](docs/protection.md).
 - **Polite.** Before it closes a connection itself (restart, idle room) it tells the client why.
+- **Not a TURN server.** TURN forwards traffic to any address on the internet and needs UDP ports
+  and user accounts. BlindSwitch only connects the members of a room, over one WebSocket port
+  behind any web server. Clients that can reach each other directly (WebRTC) may do so and use the
+  relay only to meet and as fallback.
 
 ## Quick start
 
@@ -87,7 +95,8 @@ A relay on the internet also needs TLS (`wss://`) and a few settings. Step by st
 
 - Tested with two to three browsers per room and a load test with 3000 simulated players.
 - RunThemAll's end-to-end encryption is tested against a malicious relay.
-- No long public operation yet.
+- A public relay for RunThemAll runs on Azure since December 2026 (scales to zero when unused,
+  with a cost limit that takes it off the internet). No long public operation yet.
 
 ## Licence
 

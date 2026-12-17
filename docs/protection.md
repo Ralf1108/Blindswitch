@@ -16,6 +16,8 @@ relay defends itself in five steps. Normal players notice none of it.
 - Every value is a setting. Names like `traffic.perSecond` are fields of `config.json`:
   [Settings](configuration.md).
 - What the relay writes down: [Log](#log).
+- What it can be misused for at all, and what not:
+  [What the relay can be misused for](#what-the-relay-can-be-misused-for).
 
 ## Limits
 
@@ -203,6 +205,32 @@ off**.
 **The price:** this trades availability for safety. Whoever gets addresses from more than 10
 networks banned within an hour can stop new games on purpose, for an hour at a time. Raise
 `maxBans`, or set it to `0`, if availability matters more.
+
+## What the relay can be misused for
+
+**Not possible**
+
+- **Attacks on other servers:** the relay never opens a connection itself and has no gateway to
+  the internet. It only answers its own clients. It is no proxy, no open relay, no amplifier.
+- **Hosting or storing files:** nothing is stored; data only flows while both sides are online,
+  at most 64 KB/s per member and 1 GB a day for the whole relay.
+- **Reading or changing other rooms:** data only reaches members of the same room; a sender
+  cannot fake its peer ID.
+
+**Possible, and how it is limited**
+
+- **A hidden channel between programs** (for example a botnet's command channel): whoever knows
+  the same room name can exchange small messages, like on any chat service. `origins` only stops
+  other web pages; a script can send any `Origin`. Rooms end after 12 hours or 15 minutes without
+  traffic, and the limits keep it slow. The data is opaque to the relay, so it cannot tell such use
+  from a game.
+- **Taking the relay down:** many connections, rooms or bytes. Limits, proof of work, bans and
+  auto-off ([above](#limits)) keep it running or switch it off for an hour.
+- **Costs on a cloud host:** requests and running time cost money even if the relay refuses them.
+  Set a budget with an emergency stop (Azure: [Hosting](hosting.md#on-azure-container-apps)).
+
+**Guessing a room name** is covered under [Proof of work](#proof-of-work) and
+[Strikes and bans](#strikes-and-bans): clients derive room names from a secret.
 
 ## Log
 

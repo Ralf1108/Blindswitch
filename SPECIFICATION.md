@@ -334,6 +334,12 @@ but it ends by itself at midnight. Meanwhile `/healthz` answers 503 with
   relay can read plain data, drop, delay, replay or forge anything. Clients that need protection
   must encrypt and authenticate end to end, and protect against replays.
 - **Transport:** use `wss://` (TLS) so that networks in between see nothing.
+- **What the relay cannot be misused for:** it never opens a connection itself and has no
+  gateway, so it is no proxy and cannot carry attacks to other servers. It stores nothing, so it
+  is no file store. What remains: a hidden channel between clients that know the same room name
+  (like any chat service; `Origin` stops other web pages, not scripts), and attacks on the relay
+  itself (limits, bans, auto-off; on a cloud host also a cost limit). Details:
+  [Protection against abuse](docs/protection.md#what-the-relay-can-be-misused-for).
 
 ## 8. Compatibility
 
@@ -395,6 +401,7 @@ Decisions that shape the relay, with their reasons, so that they are not undone 
 | The relay knows no passwords; a room is its name | the relay is untrusted: it must not be able to read or check secrets. Clients derive the name from a secret (RunThemAll: from room name and password) |
 | WebSocket only, no WebTransport for now | runs behind every reverse proxy on port 443/TCP, simple to host; WebTransport only as a second transport when packet loss is measured to hurt (section 9) |
 | No game or application logic, no internet gateway | the relay is a switch: rooms are network segments, data stays inside |
+| Not a TURN server | TURN forwards to any internet address (an open relay if misconfigured), needs UDP port ranges and credentials. A WebSocket relay runs behind any reverse proxy on 443/TCP and only connects members of a room. Clients may link directly over WebRTC (STUN only) and fall back to the relay (BlindSwitchClient does) |
 | DHCP server off by default | it can only answer plain frames; RunThemAll encrypts and answers DHCP in the browser |
 | Auto-off ends by itself after `autoOff.duration` (1 h) and counts bans by network | before, about 11 addresses with a few hundred cheap requests switched the relay off until the operator stepped in |
 | Limits per IPv6 /64, plus twice the limit for a whole /48 | a /64 is one home or phone; a /48 holder has 65536 of them |

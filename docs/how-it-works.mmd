@@ -15,8 +15,8 @@ flowchart LR
         R["room 3f9a…<br/>(an ID, not a name)"]
         SW["virtual Ethernet switch<br/>(by MAC address)"]
     end
-    EA -- "WebSocket: sealed packets 🔒" --> R
+    EA -- "WebSocket /v1: packets, messages, sealed 🔒" --> R
     R -- "🔒" --> EB
     R -- "🔒" --> EC
-    EA -. "sealed Ethernet frames 🔒" .-> SW
+    EA -. "WebSocket /v1/eth: Ethernet frames, sealed 🔒" .-> SW
     SW -.-> EB

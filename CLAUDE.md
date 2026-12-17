@@ -4,6 +4,13 @@ A network switch in software for browsers: rooms are virtual network segments, t
 Ethernet frames, packets and JSON messages between the members of a room without reading them
 (the clients encrypt end to end). Main user: RunThemAll (emulators in the browser, LAN parties).
 
+Related projects (separate repositories next to this one):
+- `D:\Projects\BlindswitchClient`: the JavaScript client library (encryption, direct WebRTC
+  links with STUN only, the relay as meeting point and fallback; no TURN).
+- `D:\Projects\SandboxWar`: a browser game that uses BlindSwitchClient for multiplayer.
+- RunThemAll: uses the protocol directly (`netplay.js`).
+A protocol change here must be checked against these clients.
+
 ## Where things are
 
 - [README.md](README.md): what it is, use cases (short, for non-technical readers too)
@@ -44,6 +51,9 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
   short, details go to `docs/`.
 - One commit per fix or topic. Commit and push only when asked.
 - Docs and spec change in the same commit as the behaviour they describe.
+- Do not put the production address of the Azure relay into this repository (it was removed
+  from the whole history once). Ask Azure for it when needed. (Clients like SandboxWar must
+  name it in their code; that is their choice.)
 
 ## Release and deployment
 
@@ -66,8 +76,14 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
 
 ## Open
 
+- Tested: the emergency stop (`azure\stop.cmd` runs the same Logic App as the budget) and
+  switching on again with `azure\update.cmd`. Not tested: the budget firing by itself at 5 EUR.
+- Suspected, not checked: when all members of a room talk over direct WebRTC links, nothing
+  passes the relay, so it closes the room after `rooms.idle` (15 min, `bye idle`). The fix
+  belongs in the client (a keepalive over the relay) or here (count `msg` keepalives).
 - Not tested yet: a real game with two browsers over the Azure relay.
 - Not verified: that Azure's ingress puts the real player address last in `X-Forwarded-For`
   (look at the first real ban in the log or ban list).
 - Not checked on Azure: that open WebSockets keep the app from scaling to zero.
+- A cold start on Azure takes 14 to 25 seconds; clients should wait that long before giving up.
 - The GitHub "About" text and topics are set by hand in the repository settings.
