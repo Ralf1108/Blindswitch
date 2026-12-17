@@ -3,21 +3,21 @@
   <!-- Drawn after docs/how-it-works.mmd (the template): change both together. -->
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" fill="#334155"/>
+      <path d="M0 0 L10 5 L0 10 z" fill="#8b93a5"/>
     </marker>
     <style>
-      .page { fill: #ffffff; }
-      .group { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.2; }
-      .relay { fill: #fef3c7; stroke: #d97706; stroke-width: 1.4; }
-      .node { fill: #ffffff; stroke: #475569; stroke-width: 1.2; }
-      .crypt { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.2; }
-      .title { font-weight: 600; fill: #0f172a; }
-      .text { fill: #0f172a; text-anchor: middle; }
-      .small { fill: #475569; font-size: 13px; text-anchor: middle; }
-      .label { fill: #334155; font-size: 13px; text-anchor: middle; }
-      .line { fill: none; stroke: #334155; stroke-width: 1.6; }
+      .page { fill: #0f1115; }
+      .group { fill: #181b22; stroke: #343b49; stroke-width: 1.2; }
+      .relay { fill: #2b2311; stroke: #f5a524; stroke-width: 1.4; }
+      .node { fill: #262b36; stroke: #4b5466; stroke-width: 1.2; }
+      .crypt { fill: #15301f; stroke: #51cf66; stroke-width: 1.2; }
+      .title { font-weight: 600; fill: #e8eaf0; }
+      .text { fill: #e8eaf0; text-anchor: middle; }
+      .small { fill: #9aa1b1; font-size: 13px; text-anchor: middle; }
+      .label { fill: #b7bdc9; font-size: 13px; text-anchor: middle; }
+      .line { fill: none; stroke: #8b93a5; stroke-width: 1.6; }
       .dashed { stroke-dasharray: 6 5; }
-      .bg { fill: #ffffff; }
+      .bg { fill: #0f1115; }
     </style>
   </defs>
 
