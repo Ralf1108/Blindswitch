@@ -245,7 +245,9 @@ is refused with HTTP 429 (and a strike).
 
 "Passed on" for `rooms.idle` means: a packet, message or frame that went to at least one other
 member (or to the DHCP server). A member that is alone in a room passes nothing on, so a room
-with one member closes after `rooms.idle`. Somebody entering the room also counts.
+with one member closes after `rooms.idle`. Somebody entering the room also counts. Clients that
+move their traffic to direct links (WebRTC) must still send something through the relay now and
+then, e.g. a tiny packet to everybody every few minutes (BlindSwitchClient does it every 4).
 
 An address is an IPv4 address or an IPv6 /64 network. For open rooms and open connections an
 IPv6 /48 also counts as a whole: all its /64 networks together may have twice the limit of one.

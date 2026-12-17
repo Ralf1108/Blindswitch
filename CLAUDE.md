@@ -78,9 +78,9 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
 
 - Tested: the emergency stop (`azure\stop.cmd` runs the same Logic App as the budget) and
   switching on again with `azure\update.cmd`. Not tested: the budget firing by itself at 5 EUR.
-- Suspected, not checked: when all members of a room talk over direct WebRTC links, nothing
-  passes the relay, so it closes the room after `rooms.idle` (15 min, `bye idle`). The fix
-  belongs in the client (a keepalive over the relay) or here (count `msg` keepalives).
+- Fixed in BlindSwitchClient 1.5.0, not here: with direct WebRTC links nothing passed the relay,
+  so it closed the room after `rooms.idle`. The client now sends a 1-byte packet (its tag 6) to the
+  room after 4 minutes of silence on the relay. Checked against a local relay with `rooms.idle` 1m.
 - Not tested yet: a real game with two browsers over the Azure relay.
 - Not verified: that Azure's ingress puts the real player address last in `X-Forwarded-For`
   (look at the first real ban in the log or ban list).
