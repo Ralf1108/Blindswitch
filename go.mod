@@ -6,4 +6,4 @@ go 1.27
 // an older local Go downloads at least this one. CI and release take the newest 1.27.x.
 toolchain go1.27.5
 
-require github.com/coder/websocket v1.8.15
+require github.com/coder/websocket v1.8.16
