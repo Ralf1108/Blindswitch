@@ -37,7 +37,7 @@ The relay is one Go program in `cmd/blindswitch/` (package `main`, the tests nex
 
 ## Releases
 
-`.github/workflows/` holds two workflows:
+`.github/workflows/` holds three workflows:
 
 - **CI:** on every push: vet, tests with the race detector, `govulncheck` (known holes in Go
   and the dependency) and the build.
@@ -47,6 +47,12 @@ The relay is one Go program in `cmd/blindswitch/` (package `main`, the tests nex
   - attaches them with checksums to a GitHub release,
   - pushes a Docker image to the GitHub container registry: `ghcr.io/ralf1108/blindswitch` with
     the tags `1.2.3`, `1.2` and `latest`.
+- **Security:** every day at 05:17 UTC (or by hand under *Actions → Security → Run workflow*)
+  - runs `govulncheck` on the source with the newest Go 1.27.x (holes in the dependency),
+  - and on the Linux binary of the newest release (holes in the Go it was built with; CI does
+    not see these once a newer Go has the fix),
+  - opens an issue "Security: govulncheck found known holes", or updates the open one. The fix
+    is usually a new release and `azure\update.cmd`.
 
 Make a release:
 

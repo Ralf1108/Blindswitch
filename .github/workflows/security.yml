@@ -1,0 +1,78 @@
+# Every day: look for known security holes and open an issue when there are some.
+# Two checks, because they find different things:
+# - source: the code with the newest Go 1.27.x and the libraries in go.mod (a hole in a library);
+# - release: the binary of the newest release, as it was built (a hole in the Go it was built
+#   with: the fix is a new release, see CLAUDE.md "Release and deployment").
+name: Security
+on:
+  schedule:
+    - cron: '17 5 * * *'   # 05:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITLE: 'Security: govulncheck found known holes'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      # Exit code 3 means holes were found; the step goes on and the result decides below.
+      - name: Check the source
+        id: source
+        run: |
+          set +e
+          govulncheck ./... > source.txt 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat source.txt
+      - name: Check the newest release
+        id: release
+        run: |
+          set +e
+          tag=$(gh release view --json tagName -q .tagName)
+          gh release download "$tag" -p '*-linux-amd64' -D bin
+          govulncheck -mode=binary bin/* > release.txt 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          cat release.txt
+      - name: Open or update the issue
+        if: steps.source.outputs.code != '0' || steps.release.outputs.code != '0'
+        run: |
+          {
+            echo "The daily check found known security holes (or could not run)."
+            echo
+            echo "- Source with the newest Go 1.27.x: exit code ${{ steps.source.outputs.code }}"
+            echo "- Release ${{ steps.release.outputs.tag }} (linux-amd64 binary): exit code ${{ steps.release.outputs.code }}"
+            echo
+            echo "Exit code 3: holes found. Any other code but 0: the check itself failed."
+            echo
+            echo "What to do:"
+            echo "- Only the release is affected: Go has a fix. Raise \`toolchain\` in go.mod if needed,"
+            echo "  tag a new release, then run \`azure\\update.cmd\`."
+            echo "- The source is affected: update the library (\`go get <module>@latest\`) or wait for a fix."
+            echo
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo "<details><summary>Source</summary>"
+            echo; echo '```'; tail -c 20000 source.txt; echo '```'; echo
+            echo "</details>"
+            echo "<details><summary>Release</summary>"
+            echo; echo '```'; tail -c 20000 release.txt; echo '```'; echo
+            echo "</details>"
+          } > body.md
+          # One open issue at a time: update it instead of opening a new one every day.
+          number=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+            -q "[.[] | select(.title == \"$TITLE\")][0].number")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+            echo "Updated issue #$number"
+          else
+            gh issue create --title "$TITLE" --body-file body.md
+          fi

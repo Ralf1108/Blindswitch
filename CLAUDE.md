@@ -42,7 +42,11 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
 - Go 1.27.5 or newer (`go.mod`: `go 1.27`, `toolchain go1.27.5`; an older Go downloads it).
   CI and release take the newest 1.27.x. 1.27.0 to 1.27.4 have known holes in net/http and encoding/json.
 - Go and Docker may not be installed on the development machine; CI on GitHub runs vet, tests
-  with `-race`, govulncheck and the build on every push.
+  with `-race`, govulncheck and the build on every push. The workflow `security.yml` checks the
+  source and the newest release binary every day and opens an issue when it finds holes.
+- `gh` (GitHub CLI, logged in as Ralf1108) is at `C:\Program Files\GitHub CLI\gh.exe`, not on
+  the PATH of the shell. Use it for workflow runs and releases: without login the GitHub API
+  allows only 60 requests an hour.
 - Every fix gets a test that fails without it.
 
 ## Conventions
