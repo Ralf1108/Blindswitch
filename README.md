@@ -27,16 +27,22 @@ passes their traffic on, without being able to read it.
 
 ## How it works
 
-<a href="docs/how-it-works.svg"><img src="docs/how-it-works.svg" width="640" alt="Alice's game sends packets and messages over WebSocket /v1 to her room on BlindSwitch, her emulated PC sends Ethernet frames over /v1/eth to the virtual switch; the relay passes them on to Bob and Carol"></a>
+<a href="docs/how-it-works.svg"><img src="docs/how-it-works.svg" width="640" alt="Alice (WiFi at home), Bob (another WiFi) and Carol (mobile network) cannot simply connect to each other; each connects out to BlindSwitch on the internet. Alice's game sends packets and messages over WebSocket /v1 to her room, her emulated PC sends Ethernet frames over /v1/eth to the virtual switch; the relay passes them on to Bob and Carol"></a>
 
 *Click the picture to see it in full size. It shows a game as an example. The encryption is left out: it happens in the
 browsers, see [the same picture with encryption](https://github.com/Ralf1108/BlindSwitchClient#encryption) in BlindSwitchClient.*
 
+The players sit in different networks (WiFi at home, mobile network, …). Their routers let nothing
+in that was not asked for from inside, so the browsers cannot simply connect to each other. But every
+one of them can reach the relay: the connection goes out, like opening any web page.
+(BlindSwitchClient then tries a direct WebRTC link next to it and keeps the relay where that fails.)
+
 1. Every page connects to the relay over a WebSocket (`/v1`).
 2. It enters a room. Whoever comes first creates the room, the others join it.
 3. The relay passes packets and messages on to the other members of the room.
-4. A virtual PC also opens its "network cable", a second WebSocket (`/v1/eth`). The relay's
-   switch passes its Ethernet frames on by MAC address.
+4. A virtual PC can also open its "network cable", a second WebSocket (`/v1/eth`). The relay's
+   switch passes its Ethernet frames on by MAC address. (BlindSwitchClient does not use it: it
+   switches in the browser and sends the frames as packets, sealed whole.)
 
 ## What the relay sees
 

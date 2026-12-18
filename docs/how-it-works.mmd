@@ -3,19 +3,27 @@
 %% The SVG is drawn by hand after this template: change both together.
 %% Encryption is the clients' job: BlindSwitchClient's README shows this picture with it.
 flowchart LR
-    subgraph A["Browser of Alice"]
-        GA["game / emulator"]
-        PA["emulated PC<br/>(its network card)"]
+%% Header: three players, three networks; their routers let nothing in unasked, so the browsers cannot simply connect.
+%% Each one connects out to the relay on the internet (WebSocket, port 443).
+    subgraph NA["Alice: WiFi at home"]
+        subgraph A["Browser of Alice"]
+            GA["game / emulator"]
+            PA["emulated PC<br/>(its network card)"]
+        end
     end
-    subgraph B["Browser of Bob"]
-        GB["game / emulator"]
-        PB["emulated PC"]
+    subgraph NB["Bob: another WiFi"]
+        subgraph B["Browser of Bob"]
+            GB["game / emulator"]
+            PB["emulated PC"]
+        end
     end
-    subgraph C["Browser of Carol"]
-        GC["game / emulator"]
-        PC["emulated PC"]
+    subgraph NC["Carol: mobile network"]
+        subgraph C["Browser of Carol"]
+            GC["game / emulator"]
+            PC["emulated PC"]
+        end
     end
-    subgraph S["BlindSwitch (relay server)"]
+    subgraph S["BlindSwitch (relay server), on the internet, reachable by all"]
         R["room 3f9a…<br/>(an ID, not a name)"]
         SW["virtual Ethernet switch<br/>(by MAC address)"]
     end
