@@ -14,6 +14,10 @@ passes their traffic on, without being able to read it.
 - **Emulators that find each other.** [RunThemAll](https://github.com/Ralf1108/RunThemAll) runs
   DOS, Windows, console and PC emulators in the browser. BlindSwitch is their network cable: DOS
   games over IPX (Doom, Duke Nukem 3D), consoles in lockstep, virtual PCs in one LAN.
+- **Browser games with multiplayer.** [CouchFight](https://github.com/Ralf1108/CouchFight), an
+  action game for up to four players on one device, online or mixed, and
+  [Sandbox War](https://github.com/Ralf1108/SandboxWar), a 3D action game with vehicles for up to
+  eight players in one world. Both use BlindSwitch for their online games.
 - **A LAN party over the internet.** Friends in different places open the same room and play old
   LAN games as if their computers stood on one switch.
 - **Your own application.** Anything in a browser that needs a shared network or a packet relay
