@@ -59,9 +59,6 @@ Copying files between emulated PCs is slowed down to 64 KB/s. That is intended.
 - **The whole relay:** at most `connections.max` (2000) connections. Over it: HTTP 503.
   - 2000 game members need about 3 CPU cores and 300 Mbit/s ([Performance](performance.md)). On
     a small server with 1–2 cores take 1000.
-  - A PC in a room uses two connections: control socket and Ethernet port.
-  - Ethernet ports of members still get in when the relay is full: at most 128 over
-    `connections.max`, and at most 4 ports per member.
 
 ### Raw connections
 
@@ -111,7 +108,7 @@ Addresses that overdo it collect **strikes**:
 | Strike | When |
 |---|---|
 | rate limit | a new room, an attempt to enter, or a new, open or waiting connection over the `perAddress` limits |
-| invalid | a broken handshake (not in a room within `connections.joinTimeout`, garbage, not `enter`, no room name, a second `enter` for another room), a missing, wrong or unanswered proof of work, too many open rooms, an unknown Ethernet token, a fifth Ethernet port |
+| invalid | a broken handshake (not in a room within `connections.joinTimeout`, garbage, not `enter`, no room name, a second `enter` for another room), a missing, wrong or unanswered proof of work, too many open rooms |
 | flooding | every second's worth of traffic dropped over the limit (`messages.perSecond` messages or `traffic.perSecond` bytes) |
 | volume | more than `traffic.volume` within `traffic.volumeWindow`: banned at once, without strikes (up to a second late) |
 
@@ -126,8 +123,8 @@ Normal use collects no strikes: tested with RunThemAll's multiplayer demos, PCs 
 - **Repeat offenders:** every further ban within a day is `bans.factor` times as long: 10 min,
   30 min, 90 min, 4.5 h, 13.5 h, then `bans.max` 24 h.
 - **What the client sees:** a control socket gets an error with the end of the ban, e.g. "This
-  address is blocked until 15:04 UTC (missing proof of work). Please try again later." Ethernet
-  ports and addresses that keep trying get a plain HTTP 403.
+  address is blocked until 15:04 UTC (missing proof of work). Please try again later."
+  Addresses that keep trying get a plain HTTP 403.
 - **`bans.always`** blocks addresses for good.
 - **`bans.exempt`** never limits them. Members behind one router share an address: a LAN party
   on its own relay can exempt its network.
@@ -168,7 +165,7 @@ A rented server has a traffic allowance. The relay adds up everything it deliver
   a small start for testing, raise it for real use.
 - **Over it:** no new players until 00:00 UTC (HTTP 503 with a text that says so, `/healthz` 503
   with `"budget":true`).
-- **Running games go on,** and their members may still plug in their PCs' network cards.
+- **Running games go on.**
 - **It ends by itself** at midnight. The log gets a line when it starts and when it ends.
 - **A restart starts the count at 0:** it is kept in memory only, so restarting several times a
   day lets through more than the budget.
@@ -191,8 +188,7 @@ off**.
 
 **Two modes** (`autoOff.mode`)
 
-- **`"soft"`** (default): running games **go on**, and their members may still plug in their
-  PCs' network cards. Only nobody new gets in.
+- **`"soft"`** (default): running games **go on**. Only nobody new gets in.
 - **`"hard"`**: every connection is closed as well.
 
 **Switch it on again**
@@ -250,9 +246,8 @@ networks banned within an hour can stop new games on purpose, for an hour at a t
 - **No player addresses:** only bans name an address.
 - **Nothing about rooms and players:** who played when is nobody's business, and a busy relay
   would fill the disk.
-- **With `log.rooms`** every room and peer is logged too (joined, left, closed, Ethernet port
-  opened, DHCP leases), and what a member cost when it leaves. Useful to measure what a game
-  needs:
+- **With `log.rooms`** every room and peer is logged too (joined, left, closed), and what a
+  member cost when it leaves. Useful to measure what a game needs:
 
   ```
   peer 1875026791 left (57s, 1473 messages, sent 164.6 KB, delivered 164.3 KB (2.9 KB/s), 0 dropped)

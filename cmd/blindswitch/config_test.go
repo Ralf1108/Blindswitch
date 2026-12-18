@@ -31,13 +31,13 @@ func TestConfigDefaultsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.BytePerSec != 64<<10 || cfg.Guard.VolumeBytes != 200<<20 || cfg.Guard.BanTime != 10*time.Minute ||
-		cfg.Guard.AutoOffBans != 10 || cfg.MaxMembers != 8 || cfg.LAN.IsValid() ||
+		cfg.Guard.AutoOffBans != 10 || cfg.MaxMembers != 8 ||
 		cfg.RoomIdle != 15*time.Minute || cfg.PowBusy != 30 || cfg.QueueTotal != 256<<20 || cfg.DayBytes != 1<<30 ||
 		cfg.Guard.IPv6Wide != 4 || cfg.LogRooms {
 		t.Fatalf("defaults changed on the way: %+v", cfg)
 	}
 	for _, want := range []string{`"perSecond": "64KB"`, `"volume": "200MB"`, `"time": "10m"`, `"maxBans": 10`,
-		`"idle": "15m"`, `"proofOfWorkBusy": 30`, `"queueTotal": "256MB"`, `"perDay": "1GB"`, `"ipv6Wide": 4`, `"rooms": false`, `"dhcp": "off"`, `"duration": "1h"`} {
+		`"idle": "15m"`, `"proofOfWorkBusy": 30`, `"queueTotal": "256MB"`, `"perDay": "1GB"`, `"ipv6Wide": 4`, `"rooms": false`, `"duration": "1h"`} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("printed config lacks %s:\n%s", want, data)
 		}
@@ -53,8 +53,7 @@ func TestConfigPartialFile(t *testing.T) {
 		"traffic": {"perSecond": "32KB", "volume": 104857600, "perDay": "1.5GB"},
 		"bans": {"time": "5m", "factor": 2, "exempt": ["192.168.0.0/16"], "ipv6Wide": 0},
 		"autoOff": {"maxBans": 3, "window": 600},
-		"log": {"rooms": true},
-		"dhcp": "192.168.77.0/24"
+		"log": {"rooms": true}
 	}`))
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +61,7 @@ func TestConfigPartialFile(t *testing.T) {
 	if !cfg.TrustProxy || len(cfg.Origins) != 2 || cfg.MaxMembers != 4 || cfg.MaxRooms != 1000 ||
 		cfg.BytePerSec != 32<<10 || cfg.Guard.VolumeBytes != 100<<20 || cfg.Guard.BanTime != 5*time.Minute ||
 		cfg.Guard.BanFactor != 2 || len(cfg.Guard.BanExempt) != 1 || cfg.Guard.AutoOffBans != 3 ||
-		cfg.Guard.AutoOffWindow != 10*time.Minute || cfg.LAN.String() != "192.168.77.0/24" ||
+		cfg.Guard.AutoOffWindow != 10*time.Minute ||
 		cfg.RoomIdle != 0 || cfg.PowBusy != 100 || cfg.QueueTotal != 0 || cfg.DayBytes != 3<<29 || cfg.Guard.IPv6Wide != 0 ||
 		!cfg.LogRooms || cfg.PowBits != 18 || cfg.RoomTTL != 12*time.Hour {
 		t.Fatalf("partial config: %+v", cfg)
@@ -71,17 +70,18 @@ func TestConfigPartialFile(t *testing.T) {
 
 func TestConfigErrors(t *testing.T) {
 	for name, content := range map[string]string{
-		"unknown field": `{"trustProxi": true}`,
-		"bad size":      `{"traffic": {"perSecond": "lots"}}`,
-		"bad duration":  `{"bans": {"time": "ten minutes"}}`,
-		"bad address":   `{"bans": {"always": ["not-an-ip"]}}`,
-		"no origins":    `{"origins": []}`,
-		"half tls":      `{"tls": {"cert": "a.pem"}}`,
-		"small total":   `{"connections": {"queue": "1MB", "queueTotal": "512KB"}}`,
-		"short idle":    `{"rooms": {"idle": "10s"}}`,
-		"busy below 0":  `{"rooms": {"proofOfWorkBusy": -1}}`,
-		"one network":   `{"bans": {"ipv6Wide": 1}}`,
-		"password":      `{"rooms": {"password": true}}`,
+		"unknown field":  `{"trustProxi": true}`,
+		"bad size":       `{"traffic": {"perSecond": "lots"}}`,
+		"bad duration":   `{"bans": {"time": "ten minutes"}}`,
+		"bad address":    `{"bans": {"always": ["not-an-ip"]}}`,
+		"no origins":     `{"origins": []}`,
+		"half tls":       `{"tls": {"cert": "a.pem"}}`,
+		"small total":    `{"connections": {"queue": "1MB", "queueTotal": "512KB"}}`,
+		"short idle":     `{"rooms": {"idle": "10s"}}`,
+		"busy below 0":   `{"rooms": {"proofOfWorkBusy": -1}}`,
+		"one network":    `{"bans": {"ipv6Wide": 1}}`,
+		"password":       `{"rooms": {"password": true}}`,
+		"dhcp (removed)": `{"dhcp": "off"}`,
 	} {
 		if _, err := LoadConfig(writeFile(t, "config.json", content)); err == nil {
 			t.Errorf("%s: accepted", name)

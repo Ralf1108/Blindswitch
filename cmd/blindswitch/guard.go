@@ -69,7 +69,7 @@ type logEntry struct {
 // GuardConfig: the limits, part of Config (flags in main.go).
 type GuardConfig struct {
 	MaxConns      int           // open WebSockets of the whole relay; 0: no limit
-	MaxConnsPerIP int           // open WebSockets per address (control and Ethernet ports together)
+	MaxConnsPerIP int           // open WebSockets per address
 	ConnPerMin    float64       // new WebSockets per minute per address
 	BanStrikes    int           // strikes within BanWindow that lead to a ban
 	BanWindow     time.Duration // strikes are forgotten at BanStrikes per BanWindow
@@ -204,10 +204,9 @@ func (g *Guard) Banned(ip string) (bool, banEntry) {
 }
 
 // Admit checks a new connection. On success it returns a release function for its end; cancel
-// is called when the address gets banned while the connection is open. member: the connection
-// belongs to somebody already in a room (an Ethernet port), let in after a soft auto-off.
-func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (release func(), err error) {
-	if g.Off() != nil && !(member && g.cfg.AutoOffSoft) {
+// is called when the address gets banned while the connection is open.
+func (g *Guard) Admit(ip string, cancel context.CancelFunc) (release func(), err error) {
+	if g.Off() != nil {
 		return nil, errOff
 	}
 	if banned, _ := g.Banned(ip); banned {
@@ -218,7 +217,7 @@ func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (releas
 		return g.track(key, cancel), nil // never limited, but closed by a hard auto-off
 	}
 	g.mu.Lock()
-	full := g.fullLocked(member)
+	full := g.fullLocked()
 	g.mu.Unlock()
 	if full {
 		return nil, errBusy // nobody's fault: no strike
@@ -230,7 +229,7 @@ func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (releas
 	// Checked again and counted under one lock: connections that arrive at the same moment
 	// cannot all pass the check before any of them is counted.
 	g.mu.Lock()
-	if g.fullLocked(member) {
+	if g.fullLocked() {
 		g.mu.Unlock()
 		return nil, errBusy
 	}
@@ -251,19 +250,11 @@ func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (releas
 // of them; a household with a few networks stays below twice the limit.
 const wideFactor = 2
 
-// memberReserve: Ethernet ports of members may go this far over MaxConns, so that a game on a
-// full relay can still plug in its PCs. Less than the TCP reserve of the listener (256 over
-// MaxConns, main.go): /healthz and the answers "busy" always get through.
-const memberReserve = 128
-
-// fullLocked: the relay has MaxConns connections open; for a member's Ethernet port MaxConns
-// plus memberReserve (g.mu held).
-func (g *Guard) fullLocked(member bool) bool {
+// fullLocked: the relay has MaxConns connections open (g.mu held). The listener keeps a TCP
+// reserve of 256 over MaxConns (main.go): /healthz and the answers "busy" always get through.
+func (g *Guard) fullLocked() bool {
 	if g.cfg.MaxConns <= 0 {
 		return false
-	}
-	if member {
-		return g.total >= g.cfg.MaxConns+memberReserve
 	}
 	return g.total >= g.cfg.MaxConns
 }

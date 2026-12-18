@@ -75,7 +75,6 @@ type FileConfig struct {
 	Log struct {
 		Rooms bool `json:"rooms"`
 	} `json:"log"`
-	DHCP string `json:"dhcp"`
 }
 
 type tlsFile struct {
@@ -160,10 +159,6 @@ func fileFromConfig(cfg Config) FileConfig {
 	if g.AutoOffSoft {
 		f.AutoOff.Mode = "soft"
 	}
-	f.DHCP = "off"
-	if cfg.LAN.IsValid() {
-		f.DHCP = cfg.LAN.String()
-	}
 	return f
 }
 
@@ -196,9 +191,6 @@ func (f FileConfig) toConfig() (Config, error) {
 	}
 	if cfg.Guard.BanExempt, err = ParsePrefixes(strings.Join(f.Bans.Exempt, ",")); err != nil {
 		return cfg, fmt.Errorf("bans.exempt: %w", err)
-	}
-	if cfg.LAN, err = ParseLAN(f.DHCP); err != nil {
-		return cfg, fmt.Errorf("dhcp: %w", err)
 	}
 	switch {
 	case cfg.Addr == "":

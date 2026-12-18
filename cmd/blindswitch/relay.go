@@ -79,10 +79,6 @@ type Config struct {
 	// of a public relay should not record who played when.
 	LogRooms bool
 
-	// Network of every room for the DHCP server (PCs with a network card that send plain frames);
-	// invalid (the default): no DHCP server.
-	LAN netip.Prefix
-
 	// Connections per address, strikes and bans (guard.go).
 	Guard GuardConfig
 }
@@ -113,7 +109,7 @@ func DefaultConfig() Config {
 		DayBytes:        1 << 30, // for a start: about 10 Doom players (10 KB/s each) for 3 hours
 		Guard: GuardConfig{
 			MaxConns:      2000,
-			MaxConnsPerIP: 20, // a LAN party of 8 behind one router: control socket + Ethernet port each
+			MaxConnsPerIP: 20, // a LAN party of 8 behind one router, with room for reconnects
 			ConnPerMin:    60,
 			BanStrikes:    20,
 			BanWindow:     10 * time.Minute,
@@ -140,7 +136,6 @@ type Hub struct {
 	mu      sync.Mutex
 	rooms   map[string]*Room
 	peers   map[uint32]*Client
-	tokens  map[string]*Client
 	clients map[*Client]struct{} // every control socket, also before it is in a room (Shutdown)
 	creates *IPLimiter
 	joins   *IPLimiter
@@ -174,7 +169,6 @@ func NewHub(cfg Config) *Hub {
 		cfg:       cfg,
 		rooms:     map[string]*Room{},
 		peers:     map[uint32]*Client{},
-		tokens:    map[string]*Client{},
 		clients:   map[*Client]struct{}{},
 		creates:   NewIPLimiter(cfg.CreatePerMin/60, cfg.CreatePerMin),
 		joins:     NewIPLimiter(cfg.JoinPerMin/60, cfg.JoinPerMin),
@@ -270,7 +264,6 @@ type Room struct {
 	mu      sync.Mutex
 	members map[uint32]*Client
 	order   []uint32 // join order; the first one is the host
-	sw      *Switch
 }
 
 // Client is one browser connected to the control socket.
@@ -278,11 +271,9 @@ type Client struct {
 	hub   *Hub
 	peer  uint32
 	name  string
-	token string // lets the same browser open an Ethernet port (v86) in its room
-	num   int    // 1..: number in the room, the smallest free one (addresses of virtual networks)
+	num   int // 1..: number in the room, the smallest free one (addresses of virtual networks)
 	room  *Room
 	out   chan outMsg
-	ports []*EthPort
 	quota *Bucket
 	bytes *Bucket
 	done  chan struct{}
@@ -366,8 +357,7 @@ func formatBytes(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
-// overLimit counts data dropped over the traffic limit (control socket and Ethernet ports
-// together). Every second's worth of excess (MsgPerSec messages or BytePerSec bytes) is a
+// overLimit counts data dropped over the traffic limit. Every second's worth of excess (MsgPerSec messages or BytePerSec bytes) is a
 // strike: a client that floods the relay for a while gets banned.
 func (c *Client) overLimit(size int) {
 	cfg := &c.hub.cfg
@@ -411,7 +401,6 @@ type ctrlOut struct {
 	Type    string          `json:"type"`
 	Room    string          `json:"room,omitempty"`
 	Peer    uint32          `json:"peer,omitempty"`
-	Token   string          `json:"token,omitempty"`
 	Host    uint32          `json:"host,omitempty"`
 	Num     int             `json:"num,omitempty"`
 	Members []member        `json:"members,omitempty"`
@@ -435,7 +424,7 @@ func (h *Hub) Routes() http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte("BlindSwitch " + Version + "\nWebSocket: /v1 (control and packets), /v1/eth (Ethernet frames)\n"))
+		_, _ = w.Write([]byte("BlindSwitch " + Version + "\nWebSocket: /v1 (control, packets and messages)\n"))
 	})
 	health := func(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
@@ -463,21 +452,16 @@ func (h *Hub) Routes() http.Handler {
 	mux.HandleFunc("/healthz", health)
 	mux.HandleFunc("/health", health) // the same, for monitoring tools that ask there
 	mux.HandleFunc("/v1", h.serveControl)
-	mux.HandleFunc("/v1/eth", h.serveEthernet)
 	return mux
 }
 
-// accept upgrades to a WebSocket. subprotocol: the one to select from those the client offers
-// (the Ethernet port, see ethToken); "": none.
-func (h *Hub) accept(w http.ResponseWriter, r *http.Request, subprotocol string) (*websocket.Conn, error) {
+// accept upgrades to a WebSocket.
+func (h *Hub) accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {
 	opts := &websocket.AcceptOptions{OriginPatterns: h.cfg.Origins}
 	for _, o := range h.cfg.Origins {
 		if o == "*" {
 			opts = &websocket.AcceptOptions{InsecureSkipVerify: true} // any page may use this relay
 		}
-	}
-	if subprotocol != "" {
-		opts.Subprotocols = []string{subprotocol}
 	}
 	conn, err := websocket.Accept(w, r, opts)
 	if err != nil {
@@ -511,7 +495,7 @@ func (h *Hub) refuse(w http.ResponseWriter, r *http.Request, ip string, err erro
 		http.Error(w, "banned", http.StatusForbidden)
 		return
 	}
-	conn, aerr := h.accept(w, r, "")
+	conn, aerr := h.accept(w, r)
 	if aerr != nil {
 		return
 	}
@@ -581,7 +565,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	release, err := h.guard.Admit(ip, cancel, false)
+	release, err := h.guard.Admit(ip, cancel)
 	if err != nil {
 		h.refuse(w, r, ip, err, true)
 		return
@@ -594,7 +578,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer joined()
-	conn, err := h.accept(w, r, "")
+	conn, err := h.accept(w, r)
 	if err != nil {
 		return
 	}
@@ -631,7 +615,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 	room.mu.Lock()
 	host := room.order[0]
 	room.mu.Unlock()
-	c.sendJSON(ctrlOut{Type: "joined", Room: room.code, Peer: c.peer, Token: c.token, Host: host, Num: c.num, Version: Version})
+	c.sendJSON(ctrlOut{Type: "joined", Room: room.code, Peer: c.peer, Host: host, Num: c.num, Version: Version})
 	room.broadcastMembers()
 	h.logRoom("room %s: peer %d joined (%s)", room.code, c.peer, how)
 
@@ -1177,7 +1161,7 @@ func (h *Hub) enter(name, ip string, proven bool, c *Client) (room *Room, create
 	if err != nil {
 		return nil, false, err
 	}
-	r = &Room{code: name, key: key, owner: owner, created: time.Now(), members: map[uint32]*Client{}, sw: NewSwitch(NewLAN(h.cfg.LAN, h.logRoom))}
+	r = &Room{code: name, key: key, owner: owner, created: time.Now(), members: map[uint32]*Client{}}
 	h.rooms[key] = r
 	h.noteCreatedLocked(ip)
 	return r, true, h.addMemberLocked(r, c) // cannot fail: the room is empty
@@ -1215,9 +1199,6 @@ func (h *Hub) addMemberLocked(r *Room, c *Client) error {
 		_, _ = rand.Read(b[:])
 		c.peer = binary.BigEndian.Uint32(b[:]) & 0x7fffffff // positive: js-dos parses it as a number
 	}
-	tok := make([]byte, 16)
-	_, _ = rand.Read(tok)
-	c.token = hex.EncodeToString(tok)
 	c.room = r
 	used := map[int]bool{}
 	for _, m := range r.members {
@@ -1228,7 +1209,6 @@ func (h *Hub) addMemberLocked(r *Room, c *Client) error {
 	r.members[c.peer] = c
 	r.order = append(r.order, c.peer)
 	h.peers[c.peer] = c
-	h.tokens[c.token] = c
 	h.mostPlayers = max(h.mostPlayers, len(h.peers))
 	// Somebody new counts as life in the room: nobody is thrown out the moment they come in.
 	r.active.Store(time.Now().UnixNano())
@@ -1239,7 +1219,6 @@ func (h *Hub) removeMember(c *Client) {
 	r := c.room
 	h.mu.Lock()
 	delete(h.peers, c.peer)
-	delete(h.tokens, c.token)
 	r.mu.Lock()
 	delete(r.members, c.peer)
 	for i, p := range r.order {
@@ -1249,8 +1228,6 @@ func (h *Hub) removeMember(c *Client) {
 		}
 	}
 	empty := len(r.members) == 0
-	ports := c.ports
-	c.ports = nil
 	r.mu.Unlock()
 	if empty {
 		delete(h.rooms, r.key)
@@ -1267,9 +1244,6 @@ func (h *Hub) removeMember(c *Client) {
 	}
 	h.mu.Unlock()
 	c.close()
-	for _, p := range ports {
-		p.close()
-	}
 	h.account(c.ip, c.traffic.take()) // what was not handed over yet
 	h.logRoom("room %s: peer %d left (%s)", r.code, c.peer, &c.traffic)
 	if !empty {

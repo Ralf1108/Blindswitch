@@ -27,7 +27,7 @@ passes their traffic on, without being able to read it.
 
 ## How it works
 
-<a href="docs/how-it-works.svg"><img src="docs/how-it-works.svg" width="640" alt="Alice (WiFi at home), Bob (another WiFi) and Carol (mobile network) cannot simply connect to each other; each connects out to BlindSwitch on the internet. Alice's game sends packets and messages over WebSocket /v1 to her room, her emulated PC sends Ethernet frames over /v1/eth to the virtual switch; the relay passes them on to Bob and Carol"></a>
+<a href="docs/how-it-works.svg"><img src="docs/how-it-works.svg" width="640" alt="Alice (WiFi at home), Bob (another WiFi) and Carol (mobile network) cannot simply connect to each other; each connects out to BlindSwitch on the internet. Alice's game sends packets and messages over WebSocket /v1 to her room; the relay passes them on to Bob and Carol, reading only who gets a packet"></a>
 
 *Click the picture to see it in full size. It shows a game as an example. The encryption is left out: it happens in the
 browsers, see [the same picture with encryption](https://github.com/Ralf1108/BlindSwitchClient#encryption) in BlindSwitchClient.*
@@ -39,18 +39,20 @@ one of them can reach the relay: the connection goes out, like opening any web p
 
 1. Every page connects to the relay over a WebSocket (`/v1`).
 2. It enters a room. Whoever comes first creates the room, the others join it.
-3. The relay passes packets and messages on to the other members of the room.
-4. A virtual PC can also open its "network cable", a second WebSocket (`/v1/eth`). The relay's
-   switch passes its Ethernet frames on by MAC address. (BlindSwitchClient does not use it: it
-   switches in the browser and sends the frames as packets, sealed whole.)
+3. The relay passes packets and messages on to the other members of the room: to one member or
+   to everybody. It reads only the receiver, not the data.
+
+A virtual PC's network card works the same way: the browser is the switch (by MAC address) and
+sends the Ethernet frames as packets, sealed whole
+([BlindSwitchClient's `ethernet.js`](https://github.com/Ralf1108/BlindSwitchClient#virtual-ethernet-ethernetjs)).
 
 ## What the relay sees
 
 | BlindSwitch sees | BlindSwitch does not see |
 |---|---|
-| IP addresses, times, how much each member sends | the data itself: game state, chat, the payload of Ethernet frames |
+| IP addresses, times, how much each member sends | the data itself: game state, chat, Ethernet frames of virtual PCs |
 | a room ID chosen by the clients (e.g. a hash of name and password) | room names, passwords, user names |
-| the receiver of a packet, MAC addresses of frames | anything inside a packet or frame |
+| the receiver of a packet (a member or everybody) | anything inside a packet, MAC or IP addresses of virtual PCs |
 
 - The relay is built to be **untrusted**: even whoever runs it cannot read along.
 - The encryption is the job of the clients:
@@ -59,8 +61,8 @@ one of them can reach the relay: the connection goes out, like opening any web p
 
 ## Features
 
-- **Three ways to send:** Ethernet frames (through a learning switch, the "network cable" of a
-  virtual PC), binary packets (to one member or to everybody), small JSON messages.
+- **Two ways to send:** binary packets and small JSON messages, each to one member or to
+  everybody. Virtual PCs send their Ethernet frames as packets; the switch runs in the browser.
 - **Rooms without passwords on the server.** A room is its ID, with up to 8 members. For a closed
   room the clients derive the ID from a secret, so a wrong password is simply another room.
 - **Simple to run.** One program, no database, everything in memory.

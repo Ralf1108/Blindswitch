@@ -309,13 +309,6 @@ func TestQueueLimit(t *testing.T) {
 	if len(c.out) != 2 || c.queued.Load() != 80 {
 		t.Fatalf("queued %d messages, %d bytes; want 2, 80", len(c.out), c.queued.Load())
 	}
-	p := &EthPort{hub: hub, out: make(chan []byte, 256)}
-	for range 3 {
-		p.push(make([]byte, 60))
-	}
-	if len(p.out) != 1 {
-		t.Fatalf("Ethernet port queued %d frames, want 1", len(p.out))
-	}
 }
 
 // All queues together hold at most connections.queueTotal.
@@ -326,17 +319,17 @@ func TestQueueTotal(t *testing.T) {
 	hub := NewHub(cfg)
 	a := &Client{hub: hub, out: make(chan outMsg, 256)}
 	b := &Client{hub: hub, out: make(chan outMsg, 256)}
-	p := &EthPort{hub: hub, out: make(chan []byte, 256)}
+	p := &Client{hub: hub, out: make(chan outMsg, 256)}
 	a.push(outMsg{data: make([]byte, 60)})
 	b.push(outMsg{data: make([]byte, 60)})
-	p.push(make([]byte, 60)) // 180 in all: dropped
+	p.push(outMsg{data: make([]byte, 60)}) // 180 in all: dropped
 	b.push(outMsg{data: make([]byte, 40)})
 	if len(a.out) != 1 || len(b.out) != 1 || len(p.out) != 0 || hub.queued.Load() != 120 {
 		t.Fatalf("queued: a %d, b %d, port %d, %d bytes in all; want 1, 1, 0, 120", len(a.out), len(b.out), len(p.out), hub.queued.Load())
 	}
-	p.push(make([]byte, 30)) // exactly 150: fits
+	p.push(outMsg{data: make([]byte, 30)}) // exactly 150: fits
 	if len(p.out) != 1 || hub.queued.Load() != 150 {
-		t.Fatalf("a frame that just fits: %d frames, %d bytes", len(p.out), hub.queued.Load())
+		t.Fatalf("a message that just fits: %d messages, %d bytes", len(p.out), hub.queued.Load())
 	}
 	// What a connection that is gone still had waiting no longer counts.
 	a.drain()
@@ -344,7 +337,7 @@ func TestQueueTotal(t *testing.T) {
 	if hub.queued.Load() != 60 || a.queued.Load() != 0 || p.queued.Load() != 0 {
 		t.Fatalf("after two connections left: %d bytes in all, want 60", hub.queued.Load())
 	}
-	p.push(make([]byte, 60))
+	p.push(outMsg{data: make([]byte, 60)})
 	if len(p.out) != 1 {
 		t.Fatal("no room in the queues although two of them were emptied")
 	}
@@ -355,16 +348,14 @@ func TestQueueTotalGivenBack(t *testing.T) {
 	hub, base := startHub(t, guardConfig())
 	a, b := dial(t, base+"/v1"), dial(t, base+"/v1")
 	a.sendJSON(map[string]any{"type": "enter", "room": "q"})
-	ja, _ := a.expect("joined")
+	a.expect("joined")
 	b.sendJSON(map[string]any{"type": "enter", "room": "q"})
 	b.expect("joined")
-	ea := dialEth(t, base, ja.Token)
 	for i := range 50 {
 		a.conn.Write(t.Context(), websocket.MessageBinary, packet(0, fmt.Sprint("packet ", i)))
 	}
 	a.conn.CloseNow()
 	b.conn.CloseNow()
-	ea.conn.CloseNow()
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		hub.mu.Lock()
@@ -401,7 +392,7 @@ func TestSoftAutoOff(t *testing.T) {
 
 	a, b := dial(t, base+"/v1"), dial(t, base+"/v1")
 	a.sendJSON(map[string]any{"type": "enter", "room": "game"})
-	joined, _ := a.expect("joined")
+	a.expect("joined")
 	b.sendJSON(map[string]any{"type": "enter", "room": "game"})
 	b.expect("joined")
 
@@ -417,16 +408,11 @@ func TestSoftAutoOff(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "503") {
 		t.Fatalf("new connection while off: %v", err)
 	}
-	// ... but the running game goes on, and its PC may still plug in its network card.
+	// ... but the running game goes on.
 	a.conn.Write(t.Context(), websocket.MessageBinary, packet(0, "still here"))
 	if _, data := b.expect("binary"); string(data[4:]) != "still here" {
 		t.Fatalf("packet: %q", data)
 	}
-	eth, err := tryDialEth(base, joined.Token)
-	if err != nil {
-		t.Fatalf("Ethernet port of a member while soft off: %v", err)
-	}
-	eth.CloseNow()
 	status, health := healthz(t, srv.URL)
 	if status != http.StatusServiceUnavailable || health["connections"] == nil || health["off"] == nil {
 		t.Fatalf("/healthz while soft off: %d %v", status, health)
@@ -541,23 +527,6 @@ func TestWaitingConnectionsPerAddress(t *testing.T) {
 	}
 }
 
-func TestFullRelayLetsMembersPlugIn(t *testing.T) {
-	cfg := guardConfig()
-	cfg.Guard.MaxConns = 1
-	base := startRelay(t, cfg)
-	a := dial(t, base+"/v1")
-	a.sendJSON(map[string]any{"type": "enter", "room": "pc"})
-	joined, _ := a.expect("joined")
-	if _, err := tryDial(base + "/v1"); err == nil {
-		t.Fatal("full relay took a new player")
-	}
-	eth, err := tryDialEth(base, joined.Token)
-	if err != nil {
-		t.Fatalf("Ethernet port of a member on a full relay: %v", err)
-	}
-	eth.CloseNow()
-}
-
 // The proof of work gets harder while the relay fills up with open rooms.
 func TestProofOfWorkFullRelay(t *testing.T) {
 	cfg := DefaultConfig()
@@ -601,7 +570,7 @@ func TestIPv6LimitsPerWideNetwork(t *testing.T) {
 	n = 0
 	var releases []func()
 	for i := 1; i <= 10; i++ {
-		if release, err := g.Admit(fmt.Sprintf("2001:db8:7:%x::1", i), func() {}, false); err == nil {
+		if release, err := g.Admit(fmt.Sprintf("2001:db8:7:%x::1", i), func() {}); err == nil {
 			releases = append(releases, release)
 			n++
 		}
@@ -615,56 +584,8 @@ func TestIPv6LimitsPerWideNetwork(t *testing.T) {
 	if len(g.wideConns) != 0 {
 		t.Fatalf("connections of the /48 not given back: %v", g.wideConns)
 	}
-	if _, err := g.Admit("2001:db8:7:99::1", func() {}, false); err != nil {
+	if _, err := g.Admit("2001:db8:7:99::1", func() {}); err != nil {
 		t.Fatalf("after closing: %v", err)
-	}
-}
-
-// A member may have at most maxPortsPerMember Ethernet ports open; a closed one makes room again.
-func TestEthernetPortsPerMember(t *testing.T) {
-	base := startRelay(t, guardConfig())
-	a := dial(t, base+"/v1")
-	a.sendJSON(map[string]any{"type": "enter", "room": "pc"})
-	joined, _ := a.expect("joined")
-	var open []*websocket.Conn
-	for i := 0; i < maxPortsPerMember; i++ {
-		eth, err := tryDialEth(base, joined.Token)
-		if err != nil {
-			t.Fatalf("port %d: %v", i+1, err)
-		}
-		defer eth.CloseNow()
-		open = append(open, eth)
-	}
-	if eth, err := tryDialEth(base, joined.Token); err == nil {
-		eth.CloseNow()
-		t.Fatalf("port %d let in", maxPortsPerMember+1)
-	}
-	open[0].Close(websocket.StatusNormalClosure, "")
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		eth, err := tryDialEth(base, joined.Token)
-		if err == nil {
-			eth.CloseNow()
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no port after one was closed: %v", err)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-}
-
-// Ethernet ports of members may go over connections.max, but only by memberReserve.
-func TestMemberReserve(t *testing.T) {
-	g := NewGuard(GuardConfig{MaxConns: 2, ConnPerMin: 60000})
-	n := 0
-	for i := 0; i < 1000; i++ {
-		if _, err := g.Admit(fmt.Sprintf("10.0.%d.%d", i/250, i%250), func() {}, true); err == nil {
-			n++
-		}
-	}
-	if n != 2+memberReserve {
-		t.Fatalf("%d member ports let in, want %d", n, 2+memberReserve)
 	}
 }
 
@@ -677,7 +598,7 @@ func TestDayBudget(t *testing.T) {
 
 	a, b := dial(t, base+"/v1"), dial(t, base+"/v1")
 	a.sendJSON(map[string]any{"type": "enter", "room": "game"})
-	joined, _ := a.expect("joined")
+	a.expect("joined")
 	b.sendJSON(map[string]any{"type": "enter", "room": "game"})
 	b.expect("joined")
 	if status, health := healthz(t, httpURL); status != http.StatusOK || health["ok"] != true || health["trafficToday"] == nil || health["budget"] != nil {
@@ -720,19 +641,10 @@ func TestDayBudget(t *testing.T) {
 	if status != http.StatusServiceUnavailable || health["ok"] != false || health["budget"] != true || health["trafficToday"].(float64) < 12000 {
 		t.Fatalf("/healthz over the budget: %d %v", status, health)
 	}
-	// ... but the running game goes on, and its PC may still plug in its network card.
+	// ... but the running game goes on.
 	a.conn.Write(t.Context(), websocket.MessageBinary, packet(0, "still here"))
 	if _, data := b.expect("binary"); string(data[4:]) != "still here" {
 		t.Fatalf("packet: %q", data)
-	}
-	eth, err := tryDialEth(base, joined.Token)
-	if err != nil {
-		t.Fatalf("Ethernet port of a member over the budget: %v", err)
-	}
-	eth.CloseNow()
-	if c, err := tryDialEth(base, "wrong"); err == nil {
-		c.CloseNow()
-		t.Fatal("Ethernet port without a member's token accepted over the budget")
 	}
 
 	// Midnight UTC: it ends by itself.

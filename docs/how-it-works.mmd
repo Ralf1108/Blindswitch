@@ -7,28 +7,22 @@ flowchart LR
 %% Each one connects out to the relay on the internet (WebSocket, port 443).
     subgraph NA["Alice: WiFi at home"]
         subgraph A["Browser of Alice"]
-            GA["game / emulator"]
-            PA["emulated PC<br/>(its network card)"]
+            GA["game / emulator<br/>(or a whole emulated PC)"]
         end
     end
     subgraph NB["Bob: another WiFi"]
         subgraph B["Browser of Bob"]
             GB["game / emulator"]
-            PB["emulated PC"]
         end
     end
     subgraph NC["Carol: mobile network"]
         subgraph C["Browser of Carol"]
             GC["game / emulator"]
-            PC["emulated PC"]
         end
     end
     subgraph S["BlindSwitch (relay server), on the internet, reachable by all"]
-        R["room 3f9a…<br/>(an ID, not a name)"]
-        SW["virtual Ethernet switch<br/>(by MAC address)"]
+        R["room 3f9a…<br/>(an ID, not a name)<br/>reads only who gets a packet, not what is in it"]
     end
     GA -- "WebSocket /v1: packets, messages" --> R
     R --> GB
     R --> GC
-    PA -. "WebSocket /v1/eth: Ethernet frames" .-> SW
-    SW -.-> PB

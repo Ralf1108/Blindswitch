@@ -68,10 +68,6 @@ func TestGuardBansInvalidRequests(t *testing.T) {
 	} else {
 		t.Log(m.Message)
 	}
-	// The Ethernet port is refused with a plain status.
-	if _, err := tryDialEth(base, "x"); err == nil || !strings.Contains(err.Error(), "403") {
-		t.Fatalf("Ethernet port of a banned address: %v, want HTTP 403", err)
-	}
 }
 
 // Asking for new rooms without doing the proof of work is a strike each time.
@@ -176,7 +172,7 @@ func TestGuardConnectionLimitConcurrent(t *testing.T) {
 				go func() {
 					defer wg.Done()
 					<-start
-					if _, err := g.Admit("203.0.113.7", func() {}, false); err == nil {
+					if _, err := g.Admit("203.0.113.7", func() {}); err == nil {
 						ok.Add(1)
 					}
 				}()
@@ -232,43 +228,27 @@ func TestGuardBansFlooding(t *testing.T) {
 }
 
 // Messages the relay does not pass on count against the limits all the same: packets shorter
-// than 4 bytes on the control socket, text messages on an Ethernet port.
+// than 4 bytes.
 func TestGuardBansFloodingWithUselessMessages(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		flood func(t *testing.T, base string, joined ctrlOut) *websocket.Conn
-	}{
-		{"short packets", func(t *testing.T, base string, _ ctrlOut) *websocket.Conn { return nil }},
-		{"text on an Ethernet port", func(t *testing.T, base string, joined ctrlOut) *websocket.Conn {
-			return dialEth(t, base, joined.Token).conn
-		}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg := guardConfig()
-			cfg.MsgPerSec = 20
-			cfg.Guard.BanStrikes = 2
-			base := startRelay(t, cfg)
-			c := dial(t, base+"/v1")
-			c.sendJSON(map[string]any{"type": "enter", "room": "flood"})
-			joined, _ := c.expect("joined")
-			conn, typ, msg := c.conn, websocket.MessageBinary, []byte{1, 2, 3}
-			if eth := tc.flood(t, base, joined); eth != nil {
-				conn, typ, msg = eth, websocket.MessageText, []byte("hello")
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			for i := 0; i < 500; i++ {
-				if conn.Write(ctx, typ, msg) != nil {
-					break // closed: banned
-				}
-			}
-			if !closedSoon(c.conn) {
-				t.Fatal("flooding client not disconnected")
-			}
-			if m, _ := dial(t, base+"/v1").next(); m.Code != "banned" {
-				t.Fatalf("flooding address not banned: %+v", m)
-			}
-		})
+	cfg := guardConfig()
+	cfg.MsgPerSec = 20
+	cfg.Guard.BanStrikes = 2
+	base := startRelay(t, cfg)
+	c := dial(t, base+"/v1")
+	c.sendJSON(map[string]any{"type": "enter", "room": "flood"})
+	c.expect("joined")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for i := 0; i < 500; i++ {
+		if c.conn.Write(ctx, websocket.MessageBinary, []byte{1, 2, 3}) != nil {
+			break // closed: banned
+		}
+	}
+	if !closedSoon(c.conn) {
+		t.Fatal("flooding client not disconnected")
+	}
+	if m, _ := dial(t, base+"/v1").next(); m.Code != "banned" {
+		t.Fatalf("flooding address not banned: %+v", m)
 	}
 }
 
@@ -497,11 +477,11 @@ func TestGuardBansWideIPv6(t *testing.T) {
 	}
 	// Somebody else in the same /48 is connected.
 	closed := make(chan struct{})
-	if _, err := g.Admit("2001:db8:1:9::1", func() { close(closed) }, false); err != nil {
+	if _, err := g.Admit("2001:db8:1:9::1", func() { close(closed) }); err != nil {
 		t.Fatal(err)
 	}
 	other := make(chan struct{})
-	if _, err := g.Admit("2001:db8:2:9::1", func() { close(other) }, false); err != nil {
+	if _, err := g.Admit("2001:db8:2:9::1", func() { close(other) }); err != nil {
 		t.Fatal(err)
 	}
 
@@ -523,7 +503,7 @@ func TestGuardBansWideIPv6(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("open connection from the /48 not closed")
 	}
-	if _, err := g.Admit("2001:db8:1:8::1", func() {}, false); err != errBanned {
+	if _, err := g.Admit("2001:db8:1:8::1", func() {}); err != errBanned {
 		t.Fatalf("new connection from the /48: %v", err)
 	}
 	// Others are not touched.

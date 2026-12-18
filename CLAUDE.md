@@ -1,8 +1,9 @@
 # BlindSwitch: notes for working on it
 
 A network switch in software for browsers: rooms are virtual network segments, the relay passes
-Ethernet frames, packets and JSON messages between the members of a room without reading them
-(the clients encrypt end to end). Main user: RunThemAll (emulators in the browser, LAN parties).
+packets and JSON messages between the members of a room without reading them (virtual PCs send
+their Ethernet frames as packets; the switch by MAC address runs in the browser, BlindSwitchClient's
+`ethernet.js`; the clients encrypt end to end). Main user: RunThemAll (emulators in the browser, LAN parties).
 
 Related projects (separate repositories next to this one):
 - `D:\Projects\BlindswitchClient`: the JavaScript client library (encryption, direct WebRTC
@@ -42,8 +43,10 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
 
 - Go 1.27.5 or newer (`go.mod`: `go 1.27`, `toolchain go1.27.5`; an older Go downloads it).
   CI and release take the newest 1.27.x. 1.27.0 to 1.27.4 have known holes in net/http and encoding/json.
-- Go and Docker may not be installed on the development machine; CI on GitHub runs vet, tests
-  with `-race`, govulncheck and the build on every push. The workflow `security.yml` checks the
+- Go 1.27.5 is unpacked at `C:\Users\Ralf\sdk\go1.27.5\go\bin` (not on the PATH of the shell:
+  `export PATH="/c/Users/Ralf/sdk/go1.27.5/go/bin:$PATH"`). No C compiler, so `-race` runs only
+  in CI. Docker is not running. CI on GitHub runs vet, tests with `-race`, govulncheck and the
+  build on every push. The workflow `security.yml` checks the
   source and the newest release binary every day and opens an issue when it finds holes.
 - `gh` (GitHub CLI, logged in as Ralf1108) is at `C:\Program Files\GitHub CLI\gh.exe`, not on
   the PATH of the shell. Use it for workflow runs and releases: without login the GitHub API

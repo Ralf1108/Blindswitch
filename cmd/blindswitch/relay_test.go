@@ -60,28 +60,6 @@ func dial(t *testing.T, url string) *testClient {
 	return c
 }
 
-// tryDialEth opens the Ethernet port of the member with this token, like the page does: the
-// token goes as WebSocket subprotocol, not in the URL.
-func tryDialEth(base, token string) (*websocket.Conn, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	conn, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{"blindswitch." + token}})
-	return conn, err
-}
-
-func dialEth(t *testing.T, base, token string) *testClient {
-	t.Helper()
-	conn, err := tryDialEth(base, token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.CloseNow() })
-	if got := conn.Subprotocol(); got != "blindswitch."+token {
-		t.Fatalf("the relay selected the subprotocol %q, a browser would give up", got)
-	}
-	return &testClient{t: t, conn: conn}
-}
-
 // solvePow finds the proof of work for a "proof" message, like the page does.
 func solvePow(t *testing.T, p ctrlOut) uint64 {
 	challenge, err := hex.DecodeString(p.Challenge)
@@ -191,7 +169,7 @@ func TestRoomAndPackets(t *testing.T) {
 	}
 	host.sendJSON(map[string]string{"type": "enter", "room": roomID, "name": "Host"})
 	joined, _ := host.expect("joined")
-	if joined.Host != joined.Peer || joined.Room != roomID || joined.Token == "" || joined.Num != 1 || joined.Version == "" {
+	if joined.Host != joined.Peer || joined.Room != roomID || joined.Num != 1 || joined.Version == "" {
 		t.Fatalf("unexpected joined message %+v", joined)
 	}
 	if host.proof.Bits != DefaultConfig().PowBits || len(host.proof.Challenge) != 32 {
@@ -324,85 +302,6 @@ func TestCreateRateLimit(t *testing.T) {
 	c.expect("joined")
 }
 
-func TestEthernetSwitch(t *testing.T) {
-	base := startRelay(t, DefaultConfig())
-	a := dial(t, base+"/v1")
-	a.sendJSON(map[string]string{"type": "enter", "room": roomID})
-	ja, _ := a.expect("joined")
-	b := dial(t, base+"/v1")
-	b.sendJSON(map[string]string{"type": "enter", "room": roomID})
-	jb, _ := b.expect("joined")
-	if ja.Num != 1 || jb.Num != 2 {
-		t.Fatalf("numbers in the room: %d, %d", ja.Num, jb.Num)
-	}
-
-	ea := dialEth(t, base, ja.Token)
-	eb := dialEth(t, base, jb.Token)
-	time.Sleep(100 * time.Millisecond) // ports registered
-
-	macA := []byte{2, 0, 0, 0, 0, 0xa}
-	macB := []byte{2, 0, 0, 0, 0, 0xb}
-	frame := func(dst, src []byte, body string) []byte {
-		f := append(append(append([]byte{}, dst...), src...), 0x08, 0x00)
-		return append(f, body...)
-	}
-	bcast := []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
-	ctx := context.Background()
-	// Broadcast from A reaches B (and A's MAC is learned).
-	_ = ea.conn.Write(ctx, websocket.MessageBinary, frame(bcast, macA, "who"))
-	_, got := eb.expect("binary")
-	if !bytes.HasSuffix(got, []byte("who")) {
-		t.Fatalf("broadcast not forwarded: %q", got)
-	}
-	// Unicast reply from B to A.
-	_ = eb.conn.Write(ctx, websocket.MessageBinary, frame(macA, macB, "me"))
-	_, got = ea.expect("binary")
-	if !bytes.HasSuffix(got, []byte("me")) {
-		t.Fatalf("unicast not forwarded: %q", got)
-	}
-}
-
-// The token of an Ethernet port comes as WebSocket subprotocol "blindswitch.<token>" only.
-func TestEthernetToken(t *testing.T) {
-	base := startRelay(t, DefaultConfig())
-	a := dial(t, base+"/v1")
-	a.sendJSON(map[string]string{"type": "enter", "room": roomID})
-	ja, _ := a.expect("joined")
-
-	dialEth(t, base, ja.Token) // checks the subprotocol the relay selected
-
-	// Among other subprotocols it is found too.
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	conn, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{"binary", "blindswitch." + ja.Token}})
-	if err != nil {
-		t.Fatalf("token as second subprotocol: %v", err)
-	}
-	if conn.Subprotocol() != "blindswitch."+ja.Token {
-		t.Fatalf("selected subprotocol %q", conn.Subprotocol())
-	}
-	conn.CloseNow()
-
-	// The URL is no place for a secret: ?token= is not read any more.
-	if c, _, err := websocket.Dial(ctx, base+"/v1/eth?token="+ja.Token, nil); err == nil {
-		c.CloseNow()
-		t.Fatal("token in the URL was accepted")
-	} else if !strings.Contains(err.Error(), "403") {
-		t.Fatalf("token in the URL: %v, want HTTP 403", err)
-	}
-	for _, token := range []string{"wrong", ""} {
-		if c, err := tryDialEth(base, token); err == nil {
-			c.CloseNow()
-			t.Fatalf("token %q was accepted", token)
-		}
-	}
-	// A subprotocol without the prefix is no token.
-	if c, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{ja.Token}}); err == nil {
-		c.CloseNow()
-		t.Fatal("token without the prefix blindswitch. was accepted")
-	}
-}
-
 // Room names: spaces collapsed, compared ignoring case, the room keeps its creator's spelling.
 func TestRoomNames(t *testing.T) {
 	url := startRelay(t, DefaultConfig()) + "/v1"
@@ -476,6 +375,33 @@ func TestClientIPBehindProxy(t *testing.T) {
 		r.Header.Set("X-Forwarded-For", fwd)
 		if got := h.clientIP(r); got != want {
 			t.Errorf("X-Forwarded-For %q: clientIP = %s, want %s", fwd, got, want)
+		}
+	}
+}
+
+// The Ethernet port /v1/eth is gone (clients switch in the browser): no endpoint, no token in "joined".
+func TestNoEthernetPort(t *testing.T) {
+	base := startRelay(t, DefaultConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if c, _, err := websocket.Dial(ctx, base+"/v1/eth", nil); err == nil {
+		c.CloseNow()
+		t.Fatal("/v1/eth still takes WebSockets")
+	} else if !strings.Contains(err.Error(), "404") {
+		t.Fatalf("/v1/eth: %v, want HTTP 404", err)
+	}
+	c := dial(t, base+"/v1")
+	c.sendJSON(map[string]any{"type": "enter", "room": "no-eth"})
+	for {
+		_, raw, err := c.conn.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), `"joined"`) {
+			if strings.Contains(string(raw), "token") {
+				t.Fatalf("joined still has a token: %s", raw)
+			}
+			return
 		}
 	}
 }

@@ -10,8 +10,8 @@ go run ./cmd/blindswitch -config config.dev.json     # local relay: ws://localho
 ```
 
 - Go 1.27.5 or newer. One dependency: [coder/websocket](https://github.com/coder/websocket) (ISC).
-- The tests start the relay in-process and check rooms, the proof of work, limits, bans, packets,
-  the switch and DHCP.
+- The tests start the relay in-process and check rooms, the proof of work, limits, bans, packets
+  and messages.
 - Clients that encrypt can be tested against a running relay: RunThemAll's tests
   (`npm run test:netplay` in [RunThemAll](https://github.com/Ralf1108/RunThemAll), with this relay
   on `ws://localhost:8090`) include a malicious relay that attacks the encryption.
@@ -26,8 +26,6 @@ The relay is one Go program in `cmd/blindswitch/` (package `main`, the tests nex
 |---|---|
 | `cmd/blindswitch/main.go` | command line, start and stop |
 | `cmd/blindswitch/relay.go` | rooms, members, packets and messages (control socket `/v1`) |
-| `cmd/blindswitch/ethernet.go` | the virtual switch (Ethernet port `/v1/eth`) |
-| `cmd/blindswitch/dhcp.go` | the optional DHCP server of a room |
 | `cmd/blindswitch/guard.go`, `limits.go` | limits, strikes, bans, auto-off |
 | `cmd/blindswitch/config.go` | `config.json` |
 | `cmd/blindswitch/status.go` | status lines in the log |

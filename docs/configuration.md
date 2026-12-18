@@ -33,7 +33,7 @@
 | `rooms.idle` | `"15m"` | a room in which nothing was passed on for this time is closed (a forgotten browser tab); at least `"1m"`; `0`: never |
 | `rooms.proofOfWork` | `18` | proof of work for a new room in bits: about 2^bits SHA-256 hashes, 18 ≈ 1 s in a browser (each bit more doubles it); it gets harder by up to 3 bits, see [Proof of work](protection.md#proof-of-work); `0`: off |
 | `rooms.proofOfWorkBusy` | `30` | from this many new rooms per minute on the whole relay the proof of work gets harder for everybody; `0`: never |
-| `connections.max` | `2000` | open connections of the whole relay (control sockets and Ethernet ports); more get HTTP 503; also limits the TCP connections (to 256 more); `0`: no limit |
+| `connections.max` | `2000` | open connections of the whole relay; more get HTTP 503; also limits the TCP connections (to 256 more); `0`: no limit |
 | `connections.joinTimeout` | `"1m"` | a connection that is not in a room after this time is closed (the proof of work included) |
 | `connections.queue` | `"1MB"` | data waiting for one slow receiver (per connection); more is dropped like lost packets |
 | `connections.queueTotal` | `"256MB"` | data waiting for all receivers together; more is dropped; at least `connections.queue`; `0`: no limit |
@@ -47,7 +47,7 @@
 | `perAddress.roomsPerMinute` | `10` | new rooms per minute per address |
 | `perAddress.joinsPerMinute` | `30` | attempts to enter a room per minute per address (one per connection, new room or not) |
 | `perAddress.connectionsPerMinute` | `60` | new connections per minute per address |
-| `perAddress.maxConnections` | `20` | open connections per address (control sockets and Ethernet ports); `0`: no limit |
+| `perAddress.maxConnections` | `20` | open connections per address; `0`: no limit |
 | `perAddress.maxRooms` | `20` | rooms created by an address that are still open; `0`: no limit |
 | `perAddress.maxWaiting` | `10` | connections of an address that are not in a room yet (so that a few addresses cannot fill `connections.max` with idle connections); `0`: no limit |
 | `bans.strikes` | `20` | strikes within `bans.window` that ban an address; `0`: never ban for strikes |
@@ -65,8 +65,7 @@
 | `autoOff.duration` | `"1h"` | an auto-off ends by itself after this time; `0`: only the operator ends it |
 | `autoOff.mode` | `"soft"` | `"soft"`: running games go on, nobody new gets in; `"hard"`: every connection is closed |
 | `autoOff.stateFile` | `"auto-off.json"` | records an auto-off, so it lasts over a restart; `""`: not kept |
-| `log.rooms` | `false` | log lines about rooms and peers (joined, left with its traffic, closed, Ethernet port opened); off: only the start, bans, auto-off and warnings are logged |
-| `dhcp` | `"off"` | DHCP server in every room for clients that send plain frames: its network (/16 to /28), e.g. `"192.168.77.0/24"`; `"off"`: no DHCP server. Clients that encrypt (RunThemAll) cannot use it and answer DHCP themselves |
+| `log.rooms` | `false` | log lines about rooms and peers (joined, left with its traffic, closed); off: only the start, bans, auto-off and warnings are logged |
 
 ## Monitoring: `/healthz`
 
