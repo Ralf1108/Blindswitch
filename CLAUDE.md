@@ -28,7 +28,8 @@ A protocol change here must be checked against these clients.
 - `cmd/blindswitch/`: the Go program (package `main`, tests next to the code)
 - `loadtest/`: load test; `azure/`: scripts for Azure Container Apps
 - `docs/how-it-works.mmd` is the template of `docs/how-it-works.svg` (the README picture, drawn
-  by hand, dark colors like the portfolio page): change both together, do not put Mermaid back into the README (GitHub adds zoom
+  by hand, dark colors like the portfolio page, without encryption: that is the clients' job and lives in
+  BlindSwitchClient's `docs/encryption.svg`, the same picture with encryption): change both together, do not put Mermaid back into the README (GitHub adds zoom
   buttons to it)
 
 ## Build and test

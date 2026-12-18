@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="970" height="460" viewBox="0 0 970 460" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15">
-  <title>How BlindSwitch works: browsers encrypt, the relay passes on sealed packets, messages and Ethernet frames over two kinds of WebSocket</title>
-  <!-- Drawn after docs/how-it-works.mmd (the template): change both together. -->
+  <title>How BlindSwitch works: browsers send packets, messages and Ethernet frames over two kinds of WebSocket; the relay passes them on inside a room</title>
+  <!-- Drawn after docs/how-it-works.mmd (the template): change both together. Encryption is the clients' job and lives in BlindSwitchClient's picture. -->
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 L10 5 L0 10 z" fill="#8b93a5"/>
@@ -28,10 +28,9 @@
   <text class="title" x="36" y="156">Browser of Alice</text>
   <rect class="node" x="45" y="172" width="180" height="44" rx="6"/>
   <text class="text" x="135" y="199">game / emulator</text>
-  <rect class="crypt" x="45" y="252" width="180" height="58" rx="6"/>
-  <text class="text" x="135" y="276">encrypts 🔒</text>
-  <text class="small" x="135" y="296">(keys stay in the browser)</text>
-  <path class="line" d="M135 216 L135 250" marker-end="url(#arrow)"/>
+  <rect class="node" x="45" y="252" width="180" height="58" rx="6"/>
+  <text class="text" x="135" y="276">emulated PC</text>
+  <text class="small" x="135" y="296">(its network card)</text>
 
   <!-- BlindSwitch -->
   <rect class="relay" x="400" y="70" width="250" height="330" rx="10"/>
@@ -46,38 +45,31 @@
   <!-- Bob -->
   <rect class="group" x="740" y="20" width="210" height="190" rx="10"/>
   <text class="title" x="756" y="46">Browser of Bob</text>
-  <rect class="crypt" x="765" y="62" width="160" height="44" rx="6"/>
-  <text class="text" x="845" y="89">decrypts 🔓</text>
+  <rect class="node" x="765" y="62" width="160" height="44" rx="6"/>
+  <text class="text" x="845" y="89">game / emulator</text>
   <rect class="node" x="765" y="142" width="160" height="44" rx="6"/>
-  <text class="text" x="845" y="169">game / emulator</text>
-  <path class="line" d="M845 106 L845 140" marker-end="url(#arrow)"/>
+  <text class="text" x="845" y="169">emulated PC</text>
 
   <!-- Carol -->
   <rect class="group" x="740" y="250" width="210" height="190" rx="10"/>
   <text class="title" x="756" y="276">Browser of Carol</text>
-  <rect class="crypt" x="765" y="292" width="160" height="44" rx="6"/>
-  <text class="text" x="845" y="319">decrypts 🔓</text>
+  <rect class="node" x="765" y="292" width="160" height="44" rx="6"/>
+  <text class="text" x="845" y="319">game / emulator</text>
   <rect class="node" x="765" y="372" width="160" height="44" rx="6"/>
-  <text class="text" x="845" y="399">game / emulator</text>
-  <path class="line" d="M845 336 L845 370" marker-end="url(#arrow)"/>
+  <text class="text" x="845" y="399">emulated PC</text>
 
   <!-- Alice to the relay -->
-  <path class="line" d="M225 268 C 320 268, 330 147, 423 147" marker-end="url(#arrow)"/>
-  <rect class="bg" x="254" y="178" width="134" height="54" rx="4"/>
-  <text class="label" x="321" y="194">WebSocket /v1:</text>
-  <text class="label" x="321" y="210">packets, messages</text>
-  <text class="label" x="321" y="226">sealed 🔒</text>
-  <path class="line dashed" d="M225 296 C 320 296, 330 329, 423 329" marker-end="url(#arrow)"/>
-  <rect class="bg" x="246" y="338" width="150" height="54" rx="4"/>
+  <path class="line" d="M225 194 C 320 194, 330 147, 423 147" marker-end="url(#arrow)"/>
+  <rect class="bg" x="254" y="206" width="134" height="38" rx="4"/>
+  <text class="label" x="321" y="222">WebSocket /v1:</text>
+  <text class="label" x="321" y="238">packets, messages</text>
+  <path class="line dashed" d="M225 281 C 320 281, 330 329, 423 329" marker-end="url(#arrow)"/>
+  <rect class="bg" x="246" y="338" width="150" height="38" rx="4"/>
   <text class="label" x="321" y="354">WebSocket /v1/eth:</text>
   <text class="label" x="321" y="370">Ethernet frames</text>
-  <text class="label" x="321" y="386">sealed 🔒</text>
 
   <!-- The relay to Bob and Carol -->
   <path class="line" d="M625 140 C 690 140, 700 84, 763 84" marker-end="url(#arrow)"/>
-  <text class="label" x="672" y="118">🔒</text>
   <path class="line" d="M625 154 C 690 154, 700 314, 763 314" marker-end="url(#arrow)"/>
-  <text class="label" x="726" y="300">🔒</text>
-  <path class="line dashed" d="M625 320 C 700 320, 690 96, 763 96" marker-end="url(#arrow)"/>
-  <text class="label" x="726" y="118">🔒</text>
+  <path class="line dashed" d="M625 320 C 700 320, 690 164, 763 164" marker-end="url(#arrow)"/>
 </svg>

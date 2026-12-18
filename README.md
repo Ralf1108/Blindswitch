@@ -27,9 +27,10 @@ passes their traffic on, without being able to read it.
 
 ## How it works
 
-<a href="docs/how-it-works.svg"><img src="docs/how-it-works.svg" width="640" alt="Alice's browser encrypts; BlindSwitch passes the sealed packets and Ethernet frames on to Bob and Carol, whose browsers decrypt them"></a>
+<a href="docs/how-it-works.svg"><img src="docs/how-it-works.svg" width="640" alt="Alice's game sends packets and messages over WebSocket /v1 to her room on BlindSwitch, her emulated PC sends Ethernet frames over /v1/eth to the virtual switch; the relay passes them on to Bob and Carol"></a>
 
-*Click the picture to see it in full size. It shows a game as an example.*
+*Click the picture to see it in full size. It shows a game as an example. The encryption is left out: it happens in the
+browsers, see [the same picture with encryption](https://github.com/Ralf1108/BlindSwitchClient#encryption) in BlindSwitchClient.*
 
 1. Every page connects to the relay over a WebSocket (`/v1`).
 2. It enters a room. Whoever comes first creates the room, the others join it.
@@ -46,8 +47,9 @@ passes their traffic on, without being able to read it.
 | the receiver of a packet, MAC addresses of frames | anything inside a packet or frame |
 
 - The relay is built to be **untrusted**: even whoever runs it cannot read along.
-- The encryption is the job of the clients. RunThemAll's:
-  [multiplayer-encryption.md](https://github.com/Ralf1108/RunThemAll/blob/main/docs/multiplayer-encryption.md).
+- The encryption is the job of the clients:
+  [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient#encryption) does it for you, the design comes from
+  RunThemAll's [multiplayer-encryption.md](https://github.com/Ralf1108/RunThemAll/blob/main/docs/multiplayer-encryption.md).
 
 ## Features
 
