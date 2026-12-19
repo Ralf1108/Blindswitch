@@ -67,10 +67,14 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
 - Release: `git tag -a v1.2.3 -m "BlindSwitch 1.2.3" && git push origin v1.2.3`. The workflow
   tests, then builds binaries (GitHub release) and the Docker image
   `ghcr.io/ralf1108/blindswitch` (tags `1.2.3`, `1.2`, `latest`; public, no login needed).
-- Azure Container Apps, resource group `blindswitch-se-rg`, region `swedencentral` (West Europe
-  hung while creating an environment), 0.25 vCPU, 0.5 GB, scale 0 to 1 (must stay at most 1:
-  rooms are in memory). The address is not kept in the repository: ask Azure for it
-  (`az containerapp show -n blindswitch -g blindswitch-se-rg --query properties.configuration.ingress.fqdn -o tsv`).
+- Azure Container Apps, resource group `blindswitch-de-rg`, region `germanywestcentral`
+  (Frankfurt; since 19 Dec 2026, before `blindswitch-se-rg` in `swedencentral`, deleted; West
+  Europe hung while creating an environment), 0.25 vCPU, 0.5 GB, scale 0 to 1 (must stay at most
+  1: rooms are in memory). Not App Service: its free tier F1 allows 5 WebSockets and 60 CPU
+  minutes a day. The address is not kept in the repository: ask Azure for it
+  (`az containerapp show -n blindswitch -g blindswitch-de-rg --query properties.configuration.ingress.fqdn -o tsv`).
+  CouchFight, SandboxWar and RunThemAll name it in their code (RunThemAll maps the old Sweden
+  address to it, `currentRelay` in `site/js/lobby.js`).
 - `azure\update.cmd` deploys the newest release with `azure\config.json` and waits until the new
   version answers; `azure\status.cmd`, `azure\logs.cmd` (`system`, `history`) show the state.
   An update restarts the relay: running games end.
@@ -83,8 +87,10 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
 
 ## Open
 
-- Tested: the emergency stop (`azure\stop.cmd` runs the same Logic App as the budget) and
-  switching on again with `azure\update.cmd`. Not tested: the budget firing by itself at 5 EUR.
+- Tested in Sweden: the emergency stop (`azure\stop.cmd` runs the same Logic App as the budget)
+  and switching on again with `azure\update.cmd`. In Germany the budget and the Logic App were
+  set up by `budget.ps1` the same way, the stop was not run there. Not tested: the budget firing
+  by itself at 5 EUR.
 - Fixed in BlindSwitchClient 1.5.0, not here: with direct WebRTC links nothing passed the relay,
   so it closed the room after `rooms.idle`. The client now sends a 1-byte packet (its tag 6) to the
   room after 4 minutes of silence on the relay. Checked against a local relay with `rooms.idle` 1m.
