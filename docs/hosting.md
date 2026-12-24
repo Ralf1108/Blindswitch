@@ -24,7 +24,7 @@ docker run -d --restart unless-stopped -v blindswitch-data:/data -p 127.0.0.1:80
 
 - **Data:** settings, ban list and auto-off state live in the volume `/data`.
 - **Settings:** put them in `/data/config.json`. Without the file the relay uses the defaults.
-- **A fixed version** instead of the newest: `ghcr.io/ralf1108/blindswitch:1.0.5`.
+- **A fixed version** instead of the newest: `ghcr.io/ralf1108/blindswitch:1.1.0`.
 - **Build the image yourself:** `docker build -t blindswitch .`
 
 The options lock the container in, so that even a bug in the relay can do little harm:
@@ -79,7 +79,7 @@ Two ways:
 
 ## 3. Settings for a public relay
 
-A relay behind such a proxy, used only by RunThemAll, needs just this `config.json`:
+A relay behind such a proxy, used only by pages on `ralf1108.github.io`, needs just this `config.json`:
 
 ```json
 {
@@ -154,7 +154,7 @@ azure\stop.cmd            take the relay off the internet by hand (update.cmd sw
 
   | Field | Value | Why |
   |---|---|---|
-  | `origins` | `["ralf1108.github.io"]` | only RunThemAll's page may use the relay: put your own page here |
+  | `origins` | `["ralf1108.github.io"]` | only the pages there (RunThemAll, CouchFight, Sandbox War) may use the relay: put your own page here |
   | `trustProxy` | `true` | the relay is only reachable through Azure's ingress, which adds `X-Forwarded-For` |
   | `rooms.max` | `50` | sized for the small container |
   | `connections.max` | `200` | 0.25 vCPU carries about 175 players ([Performance](performance.md)) |

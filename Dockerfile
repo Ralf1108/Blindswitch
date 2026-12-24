@@ -13,7 +13,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=${VERSION}"
 
 FROM scratch
 LABEL org.opencontainers.image.title="blindswitch" \
-      org.opencontainers.image.description="WebSocket relay: rooms, packets, messages and a virtual Ethernet switch for browsers" \
+      org.opencontainers.image.description="WebSocket relay: rooms that pass packets and messages between browsers" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=build /blindswitch /blindswitch
 COPY --from=build --chown=65534:65534 /data /data

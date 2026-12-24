@@ -3,8 +3,8 @@
 **A network switch in software for browsers.** It puts web pages into shared virtual networks and
 passes their traffic on, without being able to read it.
 
-- **Why:** browsers cannot connect to each other directly. BlindSwitch is the switch they plug
-  into instead.
+- **Why:** browsers in different networks cannot simply connect to each other. BlindSwitch is the
+  switch they all can plug into.
 - **Rooms:** the pages in one room share a virtual network, like computers on one switch.
 - **Blind:** the pages encrypt everything themselves. The relay only moves sealed data.
 - **Closed:** data stays inside the room. There is no gateway to the internet.
@@ -48,10 +48,12 @@ sends the Ethernet frames as packets, sealed whole
 
 ## What the relay sees
 
+With clients that encrypt, like BlindSwitchClient and RunThemAll:
+
 | BlindSwitch sees | BlindSwitch does not see |
 |---|---|
 | IP addresses, times, how much each member sends | the data itself: game state, chat, Ethernet frames of virtual PCs |
-| a room ID chosen by the clients (e.g. a hash of name and password) | room names, passwords, user names |
+| a room ID chosen by the clients (e.g. a hash of name and password) | room names, passwords, player names (the clients send a placeholder) |
 | the receiver of a packet (a member or everybody) | anything inside a packet, MAC or IP addresses of virtual PCs |
 
 - The relay is built to be **untrusted**: even whoever runs it cannot read along.
@@ -109,7 +111,7 @@ A relay on the internet also needs TLS (`wss://`) and a few settings. Step by st
 
 - Tested with two to three browsers per room and a load test with 3000 simulated players.
 - RunThemAll's end-to-end encryption is tested against a malicious relay.
-- A public relay for RunThemAll runs on Azure since December 2026 (scales to zero when unused,
+- A public relay for RunThemAll, CouchFight and Sandbox War runs on Azure since December 2026 (scales to zero when unused,
   with a cost limit that takes it off the internet). No long public operation yet.
 
 ## Licence
