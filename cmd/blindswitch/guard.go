@@ -573,7 +573,9 @@ func (g *Guard) Open() error {
 	if g.cfg.StateFile != "" {
 		if data, err := os.ReadFile(g.cfg.StateFile); err == nil {
 			var st offState
-			if json.Unmarshal(data, &st) == nil {
+			if err := json.Unmarshal(data, &st); err != nil {
+				log.Printf("guard: warning: %s is not readable (%v): the relay starts switched on", g.cfg.StateFile, err)
+			} else {
 				g.off = &st
 				log.Printf("guard: the relay is switched off since %s (%s): delete %q and restart, or start with -unlock",
 					st.Since.Format(time.RFC3339), st.Reason, g.cfg.StateFile)
@@ -654,13 +656,14 @@ func (g *Guard) pruneLog(now time.Time) {
 		g.logFile = nil
 	}
 	tmp := g.cfg.BanLog + ".tmp"
-	if err := os.WriteFile(tmp, []byte(out), 0o644); err == nil {
+	err = os.WriteFile(tmp, []byte(out), 0o644)
+	if err == nil {
 		err = os.Rename(tmp, g.cfg.BanLog)
-		if err != nil {
-			log.Printf("guard: cannot clean up the ban log: %v", err)
-		} else {
-			log.Printf("guard: ban log: %d entr(ies) older than %s removed", len(lines)-len(kept), formatWindow(g.cfg.BanKeep))
-		}
+	}
+	if err != nil {
+		log.Printf("guard: cannot clean up the ban log: %v", err)
+	} else {
+		log.Printf("guard: ban log: %d entr(ies) older than %s removed", len(lines)-len(kept), formatWindow(g.cfg.BanKeep))
 	}
 	if reopen {
 		if err := g.openLog(); err != nil {
