@@ -79,7 +79,8 @@ $principal = $workflow.identity.principalId
 
 # 2. Its identity may change this one app, nothing else.
 # (az is a .cmd file: no parentheses in its arguments, cmd would choke on them.)
-$has = Invoke-Az role assignment list --assignee $principal --scope $appId --role Contributor --query '[].id' --output tsv
+# Not "--assignee": that looks the identity up in the directory and fails while it is still new.
+$has = Invoke-Az role assignment list --scope $appId --role Contributor --query "[?principalId=='$principal'].id" --output tsv
 if (-not $has) {
     Write-Host "Allowing the Logic App to change $Name ..."
     for ($i = 0; ; $i++) {
