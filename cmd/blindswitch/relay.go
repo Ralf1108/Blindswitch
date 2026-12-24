@@ -46,7 +46,7 @@ type Config struct {
 	BytePerSec float64
 	ByteBurst  float64
 
-	// Per IP address: rooms created and join attempts per minute, rooms open at the same time
+	// Per IP address: rooms created and join attempts per minute (0: no limit), rooms open at the same time
 	// (created by the address and not closed yet; 0: no limit).
 	CreatePerMin  float64
 	JoinPerMin    float64
@@ -170,8 +170,8 @@ func NewHub(cfg Config) *Hub {
 		rooms:     map[string]*Room{},
 		peers:     map[uint32]*Client{},
 		clients:   map[*Client]struct{}{},
-		creates:   NewIPLimiter(cfg.CreatePerMin/60, cfg.CreatePerMin),
-		joins:     NewIPLimiter(cfg.JoinPerMin/60, cfg.JoinPerMin),
+		creates:   NewIPLimiter(cfg.CreatePerMin),
+		joins:     NewIPLimiter(cfg.JoinPerMin),
 		guard:     NewGuard(cfg.Guard),
 		owned:     map[string]int{},
 		waiting:   map[string]int{},
@@ -357,8 +357,8 @@ func formatBytes(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
-// overLimit counts data dropped over the traffic limit. Every second's worth of excess (MsgPerSec messages or BytePerSec bytes) is a
-// strike: a client that floods the relay for a while gets banned.
+// overLimit counts data dropped over the traffic limit. Every second's worth of excess (MsgPerSec
+// messages or BytePerSec bytes) is a strike: a client that floods the relay for a while gets banned.
 func (c *Client) overLimit(size int) {
 	cfg := &c.hub.cfg
 	c.overMu.Lock()
@@ -473,7 +473,7 @@ func (h *Hub) accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn, e
 
 // refuse answers a connection the guard did not let in. A banned page gets a readable error on
 // its control socket (as long as it does not hammer the relay), everything else a plain status.
-func (h *Hub) refuse(w http.ResponseWriter, r *http.Request, ip string, err error, control bool) {
+func (h *Hub) refuse(w http.ResponseWriter, r *http.Request, ip string, err error) {
 	switch err {
 	case errOff:
 		text := "The relay has switched itself off because of abuse. Please try again later."
@@ -491,7 +491,7 @@ func (h *Hub) refuse(w http.ResponseWriter, r *http.Request, ip string, err erro
 		return
 	}
 	banned, b := h.guard.Banned(ip)
-	if !control || !banned || !h.guard.rate.Allow(ipKey(ip)) {
+	if !banned || !h.guard.rate.Allow(ipKey(ip)) {
 		http.Error(w, "banned", http.StatusForbidden)
 		return
 	}
@@ -567,7 +567,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	release, err := h.guard.Admit(ip, cancel)
 	if err != nil {
-		h.refuse(w, r, ip, err, true)
+		h.refuse(w, r, ip, err)
 		return
 	}
 	defer release()
@@ -700,7 +700,7 @@ func (h *Hub) handshake(ctx context.Context, conn *websocket.Conn, c *Client) (r
 			c.fail(conn, errCode(err), err.Error())
 			return nil, "", false
 		}
-		if challenge == nil && !h.joins.Allow(ipKey(ip)) { // one attempt per connection
+		if challenge == nil && !h.guard.exempt(ip) && !h.joins.Allow(ipKey(ip)) { // one attempt per connection
 			h.guard.Strike(ip, "rate limit (joins)")
 			c.fail(conn, "rate-limited", "Too many attempts, please wait a minute.")
 			return nil, "", false
@@ -1154,7 +1154,7 @@ func (h *Hub) enter(name, ip string, proven bool, c *Client) (room *Room, create
 		return nil, false, errTooMany // before the proof: nobody should work for nothing
 	case !proven:
 		return nil, false, errNeedProof
-	case !h.creates.Allow(ipKey(ip)):
+	case !h.guard.exempt(ip) && !h.creates.Allow(ipKey(ip)):
 		return nil, false, errRateLimited
 	}
 	owner, err := h.ownRoomLocked(ip)

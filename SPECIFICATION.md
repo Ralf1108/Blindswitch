@@ -10,8 +10,8 @@ settings and defaults: [Settings](docs/configuration.md); limits and bans in det
 - Browsers in different places exchange data in **rooms**: binary packets and small JSON
   messages (virtual PCs send their Ethernet frames as packets). The relay passes data on between
   the members of one room and nothing else: no application logic, no storage, no internet gateway.
-- **The relay is untrusted.** It treats packets and message contents as opaque bytes. Clients that need confidentiality encrypt end to end; the relay
-  works the same with encrypted and plain data.
+- **The relay is untrusted.** It treats packets and message contents as opaque bytes. Clients that need
+  confidentiality encrypt end to end; the relay works the same with encrypted and plain data.
 - **The relay knows no passwords.** A room is its name and nothing else: whoever sends the same
   name is in the same room. Clients that want a closed room put a secret into the name, e.g. an
   ID derived from the room name and a password. The relay only compares names.
@@ -183,7 +183,7 @@ client without a `bye` and without an `error` lost the connection for another re
 
 ## 5. Ethernet frames
 
-The relay has no Ethernet port and no switch of its own (until 1.0.6 it had: `/v1/eth`, see 8).
+The relay has no Ethernet port and no switch of its own (up to 1.0.6 it had: `/v1/eth`, see 8).
 Virtual PCs send their Ethernet frames as packets (4.3), to one member or to everybody:
 
 - **The browser is the switch.** It learns which MAC address belongs to which member and sends a
@@ -250,7 +250,8 @@ empty the address is **banned**: its open connections are closed, new ones refus
 10 min, 30 min, 90 min, 4.5 h, 13.5 h, then `bans.max` (24 h). An address that causes more than
 `traffic.volume` (200 MB) of delivered traffic within `traffic.volumeWindow` (1 h, a token bucket)
 is banned the same way at once. `bans.always` lists addresses that are always refused,
-`bans.exempt` addresses that are never limited or banned.
+`bans.exempt` addresses that are never banned and have no limits per address. The limits per
+member, per room and of the whole relay still hold for them.
 
 **IPv6.** An address is a /64 network, but some users have a whole /48: 65536 networks. When
 `bans.ipv6Wide` (4) different /64 networks of the same /48 are banned at the same time, the whole
@@ -328,7 +329,7 @@ Running rooms go on, like after a soft auto-off; but it ends by itself at midnig
   codes made by the relay, a `password` field checked by the relay, the proof of work challenge
   in `welcome`, and the Ethernet token in the URL (`?token=`). None of that exists any more:
   `create` and `join` get the error `protocol`, `password` is ignored like any unknown field.
-- **The Ethernet port `/v1/eth` was removed after 1.0.6** (with its switch, the DHCP server, the
+- **The Ethernet port `/v1/eth` was removed in 1.1.0** (with its switch, the DHCP server, the
   `token` in `joined` and the setting `dhcp`), although it was part of `/v1`. No client used it
   any more: BlindSwitchClient switches in the browser (section 5), and RunThemAll moved to that in
   December 2026. `/v1/eth` now answers HTTP 404; a `config.json` with `dhcp` is refused like any

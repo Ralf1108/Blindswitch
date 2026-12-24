@@ -66,11 +66,11 @@ type logEntry struct {
 	Reason  string    `json:"reason"`
 }
 
-// GuardConfig: the limits, part of Config (flags in main.go).
+// GuardConfig: the limits, part of Config (from config.json, see config.go).
 type GuardConfig struct {
 	MaxConns      int           // open WebSockets of the whole relay; 0: no limit
 	MaxConnsPerIP int           // open WebSockets per address
-	ConnPerMin    float64       // new WebSockets per minute per address
+	ConnPerMin    float64       // new WebSockets per minute per address; 0: no limit
 	BanStrikes    int           // strikes within BanWindow that lead to a ban
 	BanWindow     time.Duration // strikes are forgotten at BanStrikes per BanWindow
 	BanTime       time.Duration // first ban
@@ -119,10 +119,6 @@ var (
 )
 
 func NewGuard(cfg GuardConfig) *Guard {
-	perMin := cfg.ConnPerMin
-	if perMin <= 0 {
-		perMin = 1e9
-	}
 	return &Guard{
 		cfg:       cfg,
 		conns:     map[string]map[*guardConn]struct{}{},
@@ -130,7 +126,7 @@ func NewGuard(cfg GuardConfig) *Guard {
 		strikes:   map[string]*Bucket{},
 		bans:      map[string]banEntry{},
 		offences:  map[string]offence{},
-		rate:      NewIPLimiter(perMin/60, perMin),
+		rate:      NewIPLimiter(cfg.ConnPerMin),
 		volume:    map[string]*Bucket{},
 	}
 }

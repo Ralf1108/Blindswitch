@@ -36,7 +36,7 @@ func (b *Bucket) Take(n float64) bool {
 	return true
 }
 
-// IPLimiter keeps one bucket per IP address (rooms created, join attempts).
+// IPLimiter keeps one bucket per IP address (rooms created, join attempts, new connections).
 type IPLimiter struct {
 	mu      sync.Mutex
 	rate    float64
@@ -44,11 +44,15 @@ type IPLimiter struct {
 	buckets map[string]*Bucket
 }
 
-func NewIPLimiter(rate, burst float64) *IPLimiter {
-	return &IPLimiter{rate: rate, burst: burst, buckets: map[string]*Bucket{}}
+// NewIPLimiter allows perMin per minute and address, all of them at once if need be; 0: no limit.
+func NewIPLimiter(perMin float64) *IPLimiter {
+	return &IPLimiter{rate: perMin / 60, burst: perMin, buckets: map[string]*Bucket{}}
 }
 
 func (l *IPLimiter) Allow(ip string) bool {
+	if l.rate <= 0 {
+		return true
+	}
 	l.mu.Lock()
 	b := l.buckets[ip]
 	if b == nil {

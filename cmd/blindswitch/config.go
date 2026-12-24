@@ -217,11 +217,24 @@ func (f FileConfig) toConfig() (Config, error) {
 		return cfg, fmt.Errorf("bans.ipv6Wide: 2 or more banned /64 networks that ban their /48, or 0 (off)")
 	case cfg.QueueBytes != 0 && cfg.QueueBytes < int64(cfg.MaxMessage):
 		return cfg, fmt.Errorf("connections.queue: at least messages.maxSize, or 0")
+	case badPerMin(cfg.CreatePerMin) || badPerMin(cfg.JoinPerMin) || badPerMin(cfg.Guard.ConnPerMin):
+		return cfg, fmt.Errorf("perAddress: roomsPerMinute, joinsPerMinute, connectionsPerMinute: 1 or more, or 0 (no limit)")
+	case cfg.Guard.BanWindow <= 0 || cfg.Guard.BanTime <= 0:
+		return cfg, fmt.Errorf("bans: window and time must be longer than 0 (no bans for strikes: strikes 0)")
+	case cfg.Guard.BanFactor < 1 || cfg.Guard.BanMax < cfg.Guard.BanTime:
+		return cfg, fmt.Errorf("bans: factor >= 1 and max >= time are needed")
+	case cfg.Guard.VolumeWindow <= 0:
+		return cfg, fmt.Errorf("traffic.volumeWindow: must be longer than 0 (no limit: volume 0)")
+	case cfg.Guard.AutoOffWindow <= 0:
+		return cfg, fmt.Errorf("autoOff.window: must be longer than 0 (never: maxBans 0)")
 	case cfg.JoinTimeout < 5*time.Second:
 		return cfg, fmt.Errorf("connections.joinTimeout: at least \"5s\"")
 	}
 	return cfg, nil
 }
+
+// badPerMin: a limit per minute below 1 would never let anybody through (0: no limit).
+func badPerMin(n float64) bool { return n != 0 && n < 1 }
 
 // LoadConfig reads config.json over the defaults.
 func LoadConfig(path string) (Config, error) {

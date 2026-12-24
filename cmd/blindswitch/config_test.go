@@ -82,6 +82,15 @@ func TestConfigErrors(t *testing.T) {
 		"one network":    `{"bans": {"ipv6Wide": 1}}`,
 		"password":       `{"rooms": {"password": true}}`,
 		"dhcp (removed)": `{"dhcp": "off"}`,
+		"joins below 1":  `{"perAddress": {"joinsPerMinute": 0.5}}`,
+		"rooms below 0":  `{"perAddress": {"roomsPerMinute": -1}}`,
+		"conns below 1":  `{"perAddress": {"connectionsPerMinute": 0.5}}`,
+		"no ban window":  `{"bans": {"window": 0}}`,
+		"no ban time":    `{"bans": {"time": 0}}`,
+		"shorter bans":   `{"bans": {"factor": 0.5}}`,
+		"max below time": `{"bans": {"time": "10m", "max": "5m"}}`,
+		"no volume time": `{"traffic": {"volumeWindow": 0}}`,
+		"no off window":  `{"autoOff": {"window": 0}}`,
 	} {
 		if _, err := LoadConfig(writeFile(t, "config.json", content)); err == nil {
 			t.Errorf("%s: accepted", name)

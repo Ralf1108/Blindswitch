@@ -44,20 +44,20 @@
 | `traffic.volume` | `"200MB"` | traffic an address may cause within `volumeWindow` (delivered); more bans it at once; `0`: no limit |
 | `traffic.volumeWindow` | `"1h"` | time window of `volume` |
 | `traffic.perDay` | `"1GB"` | traffic of the whole relay per UTC day (delivered); over it nobody new gets in until 00:00 UTC, running games go on; `0`: no limit |
-| `perAddress.roomsPerMinute` | `10` | new rooms per minute per address |
-| `perAddress.joinsPerMinute` | `30` | attempts to enter a room per minute per address (one per connection, new room or not) |
-| `perAddress.connectionsPerMinute` | `60` | new connections per minute per address |
+| `perAddress.roomsPerMinute` | `10` | new rooms per minute per address; 1 or more, `0`: no limit |
+| `perAddress.joinsPerMinute` | `30` | attempts to enter a room per minute per address (one per connection, new room or not); 1 or more, `0`: no limit |
+| `perAddress.connectionsPerMinute` | `60` | new connections per minute per address; 1 or more, `0`: no limit |
 | `perAddress.maxConnections` | `20` | open connections per address; `0`: no limit |
 | `perAddress.maxRooms` | `20` | rooms created by an address that are still open; `0`: no limit |
 | `perAddress.maxWaiting` | `10` | connections of an address that are not in a room yet (so that a few addresses cannot fill `connections.max` with idle connections); `0`: no limit |
 | `bans.strikes` | `20` | strikes within `bans.window` that ban an address; `0`: never ban for strikes |
 | `bans.window` | `"10m"` | strikes are forgotten at this pace |
 | `bans.time` | `"10m"` | first ban |
-| `bans.factor` | `3` | every further ban of an address within a day this many times as long |
-| `bans.max` | `"24h"` | longest ban |
+| `bans.factor` | `3` | every further ban of an address within a day this many times as long; at least `1` |
+| `bans.max` | `"24h"` | longest ban; at least `bans.time` |
 | `bans.ipv6Wide` | `4` | IPv6: this many banned /64 networks of one /48 at the same time ban the whole /48; `0`: off |
 | `bans.always` | `[]` | always refused: addresses or networks, e.g. `["203.0.113.7", "198.51.100.0/24"]` |
-| `bans.exempt` | `[]` | never limited or banned, e.g. your own network |
+| `bans.exempt` | `[]` | never banned and without the limits per address, e.g. your own network (the limits per member and of the whole relay stay) |
 | `bans.log` | `"bans.jsonl"` | ban list: every ban as a JSON line, read again at the start; `""`: none |
 | `bans.keep` | `"24h"` | entries of the ban list are removed after this time (bans that still run stay); `0`: kept for ever |
 | `autoOff.maxBans` | `10` | bans from more networks than this (IPv4 /24, IPv6 /48) within `autoOff.window` switch the relay off; `0`: never |

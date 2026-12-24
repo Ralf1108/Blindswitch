@@ -53,7 +53,8 @@ Copying files between emulated PCs is slowed down to 64 KB/s. That is intended.
 - **A member:** traffic over `messages.perSecond` or `traffic.perSecond` is dropped, like lost
   packets.
 - **An address** (`perAddress`): new rooms, open rooms, attempts to enter, new connections, open
-  connections, connections still waiting outside a room. Over a limit: HTTP 429.
+  connections, connections still waiting outside a room. Over a limit for connections: HTTP 429;
+  for rooms and attempts to enter: the error `rate-limited`.
   - IPv6: all /64 networks of one /48 together get twice the limit for open rooms and open
     connections (a /48 holds 65536 of them).
 - **The whole relay:** at most `connections.max` (2000) connections. Over it: HTTP 503.
@@ -126,7 +127,8 @@ Normal use collects no strikes: tested with RunThemAll's multiplayer demos, PCs 
   address is blocked until 15:04 UTC (missing proof of work). Please try again later."
   Addresses that keep trying get a plain HTTP 403.
 - **`bans.always`** blocks addresses for good.
-- **`bans.exempt`** never limits them. Members behind one router share an address: a LAN party
+- **`bans.exempt`** lists addresses that are never banned and have no limits per address (the
+  limits per member and of the whole relay stay). Members behind one router share an address: a LAN party
   on its own relay can exempt its network.
 
 ### IPv6
@@ -250,5 +252,5 @@ networks banned within an hour can stop new games on purpose, for an hour at a t
   member cost when it leaves. Useful to measure what a game needs:
 
   ```
-  peer 1875026791 left (57s, 1473 messages, sent 164.6 KB, delivered 164.3 KB (2.9 KB/s), 0 dropped)
+  room 3f9a1c0e5b7d2a4886f0c1d2e3a4b5c6: peer 1875026791 left (57s, 1473 messages, sent 164.6 KB, delivered 164.3 KB (2.9 KB/s), 0 dropped)
   ```

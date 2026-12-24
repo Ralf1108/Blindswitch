@@ -277,6 +277,37 @@ func TestGuardExemptAndStaticBan(t *testing.T) {
 	}
 }
 
+// bans.exempt: "never limited" holds for new rooms and attempts to enter too.
+func TestExemptFromRateLimits(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.CreatePerMin, cfg.JoinPerMin = 1, 2
+	cfg.PowBits = 0
+	cfg.Guard.BanExempt = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128")}
+	url := startRelay(t, cfg) + "/v1"
+	for _, room := range []string{"a", "b", "c", "d"} {
+		c := dial(t, url)
+		c.sendJSON(map[string]string{"type": "enter", "room": room})
+		if m, _ := c.next(); m.Type != "joined" {
+			t.Fatalf("room %s: exempt address limited: %+v", room, m)
+		}
+	}
+}
+
+// A limit per minute of 0 means no limit, for all three of them.
+func TestZeroRateIsNoLimit(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.CreatePerMin, cfg.JoinPerMin, cfg.Guard.ConnPerMin = 0, 0, 0
+	cfg.PowBits = 0
+	url := startRelay(t, cfg) + "/v1"
+	for _, room := range []string{"a", "b", "c"} {
+		c := dial(t, url)
+		c.sendJSON(map[string]string{"type": "enter", "room": room})
+		if m, _ := c.next(); m.Type != "joined" {
+			t.Fatalf("room %s: %+v", room, m)
+		}
+	}
+}
+
 func TestGuardEscalation(t *testing.T) {
 	g := NewGuard(GuardConfig{BanStrikes: 1, BanWindow: time.Minute, BanTime: 10 * time.Minute, BanMax: 30 * time.Minute})
 	ban := func() time.Duration {
