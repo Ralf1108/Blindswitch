@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="700" viewBox="0 0 400 700" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16">
+  <title>How BlindSwitch works: three browsers in three different networks cannot simply connect to each other, so each connects out to the relay on the internet; the relay passes packets and messages on inside a room</title>
+  <!-- The upright version of how-it-works.svg for phones (README.md picks it below 600 px). Template: docs/how-it-works.mmd; change all three together. -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8b93a5"/>
+    </marker>
+    <style>
+      .page { fill: #0f1115; }
+      .net { fill: #13161c; stroke: #4b5466; stroke-width: 1.2; stroke-dasharray: 4 4; }
+      .group { fill: #181b22; stroke: #343b49; stroke-width: 1.2; }
+      .relay { fill: #2b2311; stroke: #f5a524; stroke-width: 1.4; }
+      .node { fill: #262b36; stroke: #4b5466; stroke-width: 1.2; }
+      .head { fill: #e8eaf0; font-size: 17px; text-anchor: middle; }
+      .title { font-weight: 600; fill: #e8eaf0; }
+      .nettitle { font-weight: 600; fill: #9aa1b1; font-size: 15px; }
+      .note { fill: #c9a25a; font-size: 15px; }
+      .text { fill: #e8eaf0; text-anchor: middle; }
+      .small { fill: #9aa1b1; font-size: 15px; text-anchor: middle; }
+      .label { fill: #b7bdc9; font-size: 15px; }
+      .line { fill: none; stroke: #8b93a5; stroke-width: 1.6; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="400" height="700" rx="12"/>
+
+  <text class="head" x="200" y="32">Three players, three networks: the</text>
+  <text class="head" x="200" y="55">browsers cannot simply connect.</text>
+  <text class="small" x="200" y="82">So each one connects out to the relay.</text>
+
+  <!-- Alice -->
+  <rect class="net" x="60" y="102" width="280" height="148" rx="12"/>
+  <text class="nettitle" x="76" y="126">Alice: WiFi at home</text>
+  <rect class="group" x="74" y="138" width="252" height="98" rx="10"/>
+  <text class="title" x="88" y="162">Browser of Alice</text>
+  <rect class="node" x="88" y="172" width="224" height="54" rx="6"/>
+  <text class="text" x="200" y="194">game / emulator</text>
+  <text class="small" x="200" y="215">(or a whole emulated PC)</text>
+
+  <!-- Alice to the relay -->
+  <path class="line" d="M200 226 L200 314" marker-end="url(#arrow)"/>
+  <text class="label" x="212" y="274">WebSocket /v1:</text>
+  <text class="label" x="212" y="294">packets, messages</text>
+
+  <!-- BlindSwitch -->
+  <rect class="relay" x="40" y="316" width="320" height="176" rx="10"/>
+  <text class="title" x="56" y="342">BlindSwitch (relay server)</text>
+  <text class="note" x="56" y="364">on the internet, reachable by all</text>
+  <rect class="node" x="60" y="376" width="280" height="54" rx="6"/>
+  <text class="text" x="200" y="398">room 3f9a…</text>
+  <text class="small" x="200" y="419">(an ID, not a name)</text>
+  <text class="small" x="200" y="456">reads only who gets a packet,</text>
+  <text class="small" x="200" y="477">not what is in it</text>
+
+  <!-- The relay to Bob and Carol -->
+  <path class="line" d="M103 492 L103 538" marker-end="url(#arrow)"/>
+  <path class="line" d="M297 492 L297 538" marker-end="url(#arrow)"/>
+
+  <!-- Bob -->
+  <rect class="net" x="15" y="540" width="177" height="144" rx="12"/>
+  <text class="nettitle" x="27" y="564">Bob: another WiFi</text>
+  <rect class="group" x="25" y="576" width="157" height="96" rx="10"/>
+  <text class="title" x="36" y="602">Browser of Bob</text>
+  <rect class="node" x="35" y="616" width="137" height="44" rx="6"/>
+  <text class="text" x="103" y="643">game / emulator</text>
+
+  <!-- Carol -->
+  <rect class="net" x="208" y="540" width="177" height="144" rx="12"/>
+  <text class="nettitle" x="220" y="564">Carol: mobile</text>
+  <rect class="group" x="218" y="576" width="157" height="96" rx="10"/>
+  <text class="title" x="229" y="602">Browser of Carol</text>
+  <rect class="node" x="228" y="616" width="137" height="44" rx="6"/>
+  <text class="text" x="297" y="643">game / emulator</text>
+</svg>

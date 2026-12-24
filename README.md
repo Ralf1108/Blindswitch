@@ -27,7 +27,7 @@ passes their traffic on, without being able to read it.
 
 ## How it works
 
-<a href="docs/how-it-works.svg"><img src="docs/how-it-works.svg" width="640" alt="Alice (WiFi at home), Bob (another WiFi) and Carol (mobile network) cannot simply connect to each other; each connects out to BlindSwitch on the internet. Alice's game sends packets and messages over WebSocket /v1 to her room; the relay passes them on to Bob and Carol, reading only who gets a packet"></a>
+<a href="docs/how-it-works.svg"><picture><source media="(max-width: 600px)" srcset="docs/how-it-works-mobile.svg"><img src="docs/how-it-works.svg" width="640" alt="Alice (WiFi at home), Bob (another WiFi) and Carol (mobile network) cannot simply connect to each other; each connects out to BlindSwitch on the internet. Alice's game sends packets and messages over WebSocket /v1 to her room; the relay passes them on to Bob and Carol, reading only who gets a packet"></picture></a>
 
 *Click the picture to see it in full size. It shows a game as an example. The encryption is left out: it happens in the
 browsers, see [the same picture with encryption](https://github.com/Ralf1108/BlindSwitchClient#encryption) in BlindSwitchClient.*

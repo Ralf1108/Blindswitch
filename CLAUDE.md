@@ -28,9 +28,10 @@ A protocol change here must be checked against these clients.
   a proxy), `config.dev.json` (local testing), `azure/config.json` (the Azure relay)
 - `cmd/blindswitch/`: the Go program (package `main`, tests next to the code)
 - `loadtest/`: load test; `azure/`: scripts for Azure Container Apps
-- `docs/how-it-works.mmd` is the template of `docs/how-it-works.svg` (the README picture, drawn
+- `docs/how-it-works.mmd` is the template of `docs/how-it-works.svg` and its upright version for
+  phones, `docs/how-it-works-mobile.svg` (the README picture, `<picture>` picks one; drawn
   by hand, dark colors like the portfolio page, without encryption: that is the clients' job and lives in
-  BlindSwitchClient's `docs/encryption.svg`, the same picture with encryption): change both together, do not put Mermaid back into the README (GitHub adds zoom
+  BlindSwitchClient's `docs/encryption.svg`, the same picture with encryption): change all three together, do not put Mermaid back into the README (GitHub adds zoom
   buttons to it)
 
 ## Build and test
@@ -94,7 +95,8 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
 - Fixed in BlindSwitchClient 1.5.0, not here: with direct WebRTC links nothing passed the relay,
   so it closed the room after `rooms.idle`. The client now sends a 1-byte packet (its tag 6) to the
   room after 4 minutes of silence on the relay. Checked against a local relay with `rooms.idle` 1m.
-- Not tested yet: a real game with two browsers over the Azure relay.
+- Tested on the Azure relay in Germany: Sandbox War from its live page with two browser tabs on one
+  computer (one room, two players). Not tested: players in different networks.
 - Not verified: that Azure's ingress puts the real player address last in `X-Forwarded-For`
   (look at the first real ban in the log or ban list).
 - Not checked on Azure: that open WebSockets keep the app from scaling to zero.
