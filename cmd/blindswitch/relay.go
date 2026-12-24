@@ -1172,6 +1172,7 @@ func cleanRoomName(s string) string {
 	var b strings.Builder
 	n := 0
 	for _, f := range strings.Fields(s) {
+		before := n
 		for _, r := range f {
 			if hidden(r) || n >= 32 {
 				continue
@@ -1179,7 +1180,7 @@ func cleanRoomName(s string) string {
 			b.WriteRune(r)
 			n++
 		}
-		if n < 32 {
+		if n > before && n < 32 { // a word of hidden characters only leaves no space
 			b.WriteRune(' ')
 			n++
 		}
@@ -1357,19 +1358,19 @@ func hidden(r rune) bool {
 		unicode.In(r, unicode.Zl, unicode.Zp) || r == utf8.RuneError
 }
 
+// cleanName: printable characters, trimmed, at most 32 characters; "Player" when nothing is left.
 func cleanName(s string) string {
-	s = strings.TrimSpace(s)
-	var b strings.Builder
-	for _, r := range s {
-		if !hidden(r) {
-			b.WriteRune(r)
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if hidden(r) {
+			return -1
 		}
-		if b.Len() >= 32 {
-			break
-		}
+		return r
+	}, s))
+	if r := []rune(s); len(r) > 32 {
+		s = strings.TrimSpace(string(r[:32]))
 	}
-	if b.Len() == 0 {
+	if s == "" {
 		return "Player"
 	}
-	return b.String()
+	return s
 }

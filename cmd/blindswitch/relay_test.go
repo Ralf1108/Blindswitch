@@ -339,6 +339,16 @@ func TestRoomNames(t *testing.T) {
 	if got := cleanName("Zoë 🎮"); got != "Zoë 🎮" {
 		t.Errorf("cleanName dropped letters: %q", got)
 	}
+	// Up to 32 characters, not bytes; nothing but hidden characters is no name.
+	if got := cleanName(strings.Repeat("ä", 40)); got != strings.Repeat("ä", 32) {
+		t.Errorf("cleanName cut to %q", got)
+	}
+	if got := cleanName("\u202e \u202e"); got != "Player" {
+		t.Errorf("cleanName of hidden characters: %q", got)
+	}
+	if got := cleanRoomName("a \u202e b"); got != "a b" {
+		t.Errorf("cleanRoomName left two spaces: %q", got)
+	}
 	long := dial(t, url)
 	long.sendJSON(map[string]string{"type": "enter", "room": strings.Repeat("x", 40)})
 	if jl, _ := long.expect("joined"); jl.Room != strings.Repeat("x", 32) {
