@@ -48,7 +48,7 @@ sends the Ethernet frames as packets, sealed whole
 
 ## What the relay sees
 
-With clients that encrypt, like BlindSwitchClient and RunThemAll:
+With clients that encrypt, like BlindSwitchClient with a password (all three games above use it):
 
 | BlindSwitch sees | BlindSwitch does not see |
 |---|---|
@@ -110,7 +110,7 @@ A relay on the internet also needs TLS (`wss://`) and a few settings. Step by st
 **Beta.**
 
 - Tested with two to three browsers per room and a load test with 3000 simulated players.
-- RunThemAll's end-to-end encryption is tested against a malicious relay.
+- The end-to-end encryption of BlindSwitchClient is tested against a malicious relay.
 - A public relay for RunThemAll, CouchFight and Sandbox War runs on Azure since December 2026 (scales to zero when unused,
   with a cost limit that takes it off the internet). No long public operation yet.
 

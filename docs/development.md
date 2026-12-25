@@ -12,9 +12,12 @@ go run ./cmd/blindswitch -config config.dev.json     # local relay: ws://localho
 - Go 1.27.5 or newer. One dependency: [coder/websocket](https://github.com/coder/websocket) (ISC).
 - The tests start the relay in-process and check rooms, the proof of work, limits, bans, packets
   and messages.
-- Clients that encrypt can be tested against a running relay: RunThemAll's tests
-  (`npm run test:netplay` in [RunThemAll](https://github.com/Ralf1108/RunThemAll), with this relay
-  on `ws://localhost:8090`) include a malicious relay that attacks the encryption.
+- Clients can be tested against a running relay:
+  - [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient#test): `npm test` with
+    `RELAY` set, also with an attacker between players and relay. Its settings file is
+    `test/relay.config.json` there (port 8091).
+  - [RunThemAll](https://github.com/Ralf1108/RunThemAll): `npm run test:netplay`, with this relay
+    on `ws://localhost:8090`.
 - The version comes from the build: `go build -ldflags "-X main.Version=1.2.3" ./cmd/blindswitch`.
 - Load test: [Performance](performance.md#run-the-load-test-yourself).
 

@@ -46,7 +46,8 @@ the limits per address gets HTTP 429, a banned address HTTP 403 (control socket:
 HTTP 503 when the relay has `connections.max` (2000) open connections, is switched off (6.3), has
 used up its traffic for the day (6.4) or is shutting down.
 Every message is at most `messages.maxSize` (16 KB); a larger one closes the connection. The
-relay sends a WebSocket ping every 25 s.
+relay sends a WebSocket ping every 25 s and closes a connection that does not answer it within
+10 s.
 
 ## 4. Control socket `/v1`
 
@@ -109,7 +110,7 @@ The whole handshake, the proof of work included, must be done within `connection
 - `room`: the room name. Up to 32 printable characters (more are cut off; control characters,
   line separators and marks that turn the direction of text are dropped), whitespace collapsed
   to single spaces, compared ignoring case; the room keeps the spelling of its creator. An empty
-  name is the error `protocol`. RunThemAll sends 32 hex digits derived from room name and
+  name is the error `protocol`. BlindSwitchClient sends 32 hex digits derived from room name and
   password; any other text works the same.
 - `name`: the member's name, up to 32 printable characters, trimmed; empty becomes `"Player"`.
 - Unknown fields are ignored.
@@ -291,8 +292,8 @@ Running rooms go on, like after a soft auto-off; but it ends by itself at midnig
 
 - **What the relay sees:** connection addresses and times, room names as sent, member names as
   sent, who is in which room, sizes and timing of all data, packet contents and message data as
-  sent. Clients decide how much of it is meaningful: RunThemAll sends a
-  room ID derived from room name and password, the name "Player", and only sealed data (its
+  sent. Clients decide how much of it is meaningful: BlindSwitchClient with a password sends a
+  room ID derived from room name and password, the name "Player", and only sealed data (the
   scheme: [RunThemAll docs/multiplayer-encryption.md](https://github.com/Ralf1108/RunThemAll/blob/main/docs/multiplayer-encryption.md)).
 - **Who gets into a room:** everybody who knows its name. The relay checks nothing else. A room
   name that can be guessed is an open room; a derived ID is as hard to guess as the secret in it.
@@ -362,7 +363,7 @@ are not lost.
 - **Datagrams carry about 1200 bytes**, an Ethernet frame up to 1514 bytes plus the client's
   header and encryption: large frames need fragmenting or a stream.
 - **Clients must accept loss and reordering.** Replay protection with sequence numbers needs a
-  window instead of "only higher numbers" (RunThemAll: check `NetplayClient.accept`).
+  window instead of "only higher numbers" (BlindSwitchClient: `secure.js`).
 - **Lockstep gains nothing:** every input must arrive anyway, a loss means waiting either way.
 - Browser support (Safari only recently) must be checked before use.
 - **No measured problem so far:** the relay adds below 1 ms, IPX games need a few KB/s.
@@ -381,7 +382,7 @@ Decisions that shape the relay, with their reasons, so that they are not undone 
 
 | Decision | Why |
 |---|---|
-| The relay knows no passwords; a room is its name | the relay is untrusted: it must not be able to read or check secrets. Clients derive the name from a secret (RunThemAll: from room name and password) |
+| The relay knows no passwords; a room is its name | the relay is untrusted: it must not be able to read or check secrets. Clients derive the name from a secret (BlindSwitchClient: from room name and password) |
 | WebSocket only, no WebTransport for now | runs behind every reverse proxy on port 443/TCP, simple to host; WebTransport only as a second transport when packet loss is measured to hurt (section 9) |
 | No game or application logic, no internet gateway | the relay is a switch: rooms are network segments, data stays inside |
 | Not a TURN server | TURN forwards to any internet address (an open relay if misconfigured), needs UDP port ranges and credentials. A WebSocket relay runs behind any reverse proxy on 443/TCP and only connects members of a room. Clients may link directly over WebRTC (STUN only) and fall back to the relay (BlindSwitchClient does) |

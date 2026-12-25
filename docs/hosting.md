@@ -24,7 +24,7 @@ docker run -d --restart unless-stopped -v blindswitch-data:/data -p 127.0.0.1:80
 
 - **Data:** settings, ban list and auto-off state live in the volume `/data`.
 - **Settings:** put them in `/data/config.json`. Without the file the relay uses the defaults.
-- **A fixed version** instead of the newest: `ghcr.io/ralf1108/blindswitch:1.1.0`.
+- **A fixed version** instead of the newest: `ghcr.io/ralf1108/blindswitch:1.1.1`.
 - **Build the image yourself:** `docker build -t blindswitch .`
 
 The options lock the container in, so that even a bug in the relay can do little harm:
@@ -136,7 +136,7 @@ and gives the relay an address (`wss://blindswitch.….azurecontainerapps.io`). 
 
 ```
 azure\deploy.cmd          create the relay (once); prints its address
-azure\update.cmd          update to the newest release (or: update.cmd 1.0.1) and apply config.json
+azure\update.cmd          update to the newest release (or: update.cmd 1.1.1) and apply config.json
 azure\status.cmd          does it run right now? (no instance: stopped, nobody plays)
 azure\logs.cmd            the relay's log, live
 azure\logs.cmd system     Azure's log about the app: started, stopped, scaled
@@ -174,7 +174,10 @@ azure\stop.cmd            take the relay off the internet by hand (update.cmd sw
   of running time.
 - With `MIN=0` the relay only runs while somebody is connected. The first player after a pause
   waits for it to start: measured up to about 25 seconds. A client should wait that long before
-  it gives up. With `MIN=1` it runs all the time, for about 4–5 $ a month.
+  it gives up. Now and then a connection that began during the start stays without an answer
+  although the relay runs (seen once, for 34 seconds): a client should give up such an attempt
+  after about 10 seconds and try anew. BlindSwitchClient does both with its option `retry`.
+  With `MIN=1` it runs all the time, for about 4–5 $ a month.
 - **Logs** go to a Log Analytics workspace (created with the app, kept 31 days, the first 5 GB a
   month are free). `deploy.cmd` sets a daily cap of 0.1 GB (`LOG_GB_PER_DAY` in `settings.cmd`),
   so the log can never cost money.

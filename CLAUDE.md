@@ -8,9 +8,10 @@ their Ethernet frames as packets; the switch by MAC address runs in the browser,
 Related projects (separate repositories next to this one):
 - `D:\Projects\BlindswitchClient`: the JavaScript client library (encryption, direct WebRTC
   links with STUN only, the relay as meeting point and fallback; no TURN).
-- `D:\Projects\SandboxWar`: a browser game that uses BlindSwitchClient for multiplayer.
-- RunThemAll: uses the protocol directly (`netplay.js`).
-A protocol change here must be checked against these clients.
+- `D:\Projects\CouchFight`, `D:\Projects\SandboxWar`, `D:\Projects\RunThemAll`: browser games and
+  emulators. All three speak to the relay only through a copy of BlindSwitchClient.
+A protocol change here must be checked against BlindSwitchClient (`npm test` there with `RELAY` set)
+and RunThemAll (`npm run test:netplay`).
 
 ## Where things are
 
@@ -95,10 +96,13 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
 - Fixed in BlindSwitchClient 1.5.0, not here: with direct WebRTC links nothing passed the relay,
   so it closed the room after `rooms.idle`. The client now sends a 1-byte packet (its tag 6) to the
   room after 4 minutes of silence on the relay. Checked against a local relay with `rooms.idle` 1m.
-- Tested on the Azure relay in Germany: Sandbox War from its live page with two browser tabs on one
-  computer (one room, two players). Not tested: players in different networks.
+- Tested on the Azure relay in Germany: Sandbox War and CouchFight from their live pages with two
+  browser tabs each on one computer. Not tested: players in different networks.
 - Not verified: that Azure's ingress puts the real player address last in `X-Forwarded-For`
   (look at the first real ban in the log or ban list).
 - Not checked on Azure: that open WebSockets keep the app from scaling to zero.
 - A cold start on Azure takes 14 to 25 seconds; clients should wait that long before giving up.
+  Azure holds connections back meanwhile and lets them through together. Once (25 Dec 2026) one stayed
+  without an answer until the relay's ping gave it up 35 s after the start, and a browser opens only
+  one WebSocket at a time to an address, so all tabs waited. BlindSwitchClient 1.8.1 tries anew after 10 s.
 - The GitHub "About" text and topics are set by hand in the repository settings.
