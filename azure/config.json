@@ -10,7 +10,7 @@
   "trustProxy": true,
   "rooms": {
     "max": 50,
-    "maxMembers": 8,
+    "maxMembers": 16,
     "ttl": "12h",
     "idle": "15m",
     "proofOfWork": 18,

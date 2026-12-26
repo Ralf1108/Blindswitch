@@ -65,7 +65,7 @@ With clients that encrypt, like BlindSwitchClient with a password (all three gam
 
 - **Two ways to send:** binary packets and small JSON messages, each to one member or to
   everybody. Virtual PCs send their Ethernet frames as packets; the switch runs in the browser.
-- **Rooms without passwords on the server.** A room is its ID, with up to 8 members. For a closed
+- **Rooms without passwords on the server.** A room is its ID, with up to 8 members (a setting). For a closed
   room the clients derive the ID from a secret, so a wrong password is simply another room.
 - **Simple to run.** One program, no database, everything in memory.
 - **Protected against abuse.** Limits, a small computing puzzle for new rooms, temporary bans, a
