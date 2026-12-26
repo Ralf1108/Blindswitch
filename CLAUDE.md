@@ -81,7 +81,7 @@ go run ./cmd/blindswitch -config config.dev.json      # local relay on ws://loca
   version answers; `azure\status.cmd`, `azure\logs.cmd` (`system`, `history`) show the state.
   An update restarts the relay: running games end.
 - Settings on Azure: `azure/config.json` (origins `ralf1108.github.io`, `trustProxy` true,
-  rooms.max 50, rooms.maxMembers 16, connections.max 200, `log.rooms` on). Log Analytics with a daily cap of 0.1 GB.
+  rooms.max 50, rooms.maxMembers 16 (CouchFight asks for 6, RunThemAll 8, Sandbox War 16), connections.max 200, `log.rooms` on). Log Analytics with a daily cap of 0.1 GB.
 - Subscription is pay-as-you-go without a spending limit. `azure\budget.cmd` set a budget of
   5 EUR a month on the resource group: mails to the owners at 50 % and 100 %; at 100 % the Logic
   App `blindswitch-stop` sets the app's ingress to internal (relay off the internet).

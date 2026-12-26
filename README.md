@@ -17,7 +17,7 @@ passes their traffic on, without being able to read it.
 - **Browser games with multiplayer.** [CouchFight](https://github.com/Ralf1108/CouchFight), an
   action game for up to four players on one device, online or mixed, and
   [Sandbox War](https://github.com/Ralf1108/SandboxWar), a 3D action game with vehicles for up to
-  eight players in one world. Both use BlindSwitch for their online games.
+  16 players in one world. Both use BlindSwitch for their online games.
 - **A LAN party over the internet.** Friends in different places open the same room and play old
   LAN games as if their computers stood on one switch.
 - **Your own application.** Anything in a browser that needs a shared network or a packet relay
@@ -65,7 +65,7 @@ With clients that encrypt, like BlindSwitchClient with a password (all three gam
 
 - **Two ways to send:** binary packets and small JSON messages, each to one member or to
   everybody. Virtual PCs send their Ethernet frames as packets; the switch runs in the browser.
-- **Rooms without passwords on the server.** A room is its ID, with up to 8 members (a setting). For a closed
+- **Rooms without passwords on the server.** A room is its ID, with up to 8 members (a setting; a game can ask for fewer). For a closed
   room the clients derive the ID from a secret, so a wrong password is simply another room.
 - **Simple to run.** One program, no database, everything in memory.
 - **Protected against abuse.** Limits, a small computing puzzle for new rooms, temporary bans, a

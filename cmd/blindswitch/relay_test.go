@@ -264,6 +264,72 @@ func TestRoomFull(t *testing.T) {
 	}
 }
 
+// The creator of a room may ask for fewer members than the relay allows, never for more, and
+// nobody who comes later can change it.
+func TestRoomLimitOfItsCreator(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MaxMembers = 3
+	url := startRelay(t, cfg) + "/v1"
+	for name, tc := range map[string]struct{ wanted, limit int }{
+		"fewer": {2, 2}, "more": {50, 3}, "none": {0, 3}, "negative": {-1, 3},
+	} {
+		for i := 1; i <= tc.limit+1; i++ {
+			c := dial(t, url)
+			wanted := tc.wanted
+			if i > 1 {
+				wanted = 3 // means nothing: the room exists
+			}
+			c.sendJSON(map[string]any{"type": "enter", "room": name, "maxMembers": wanted})
+			msg, _ := c.next()
+			if i > tc.limit {
+				if msg.Code != "full" {
+					t.Errorf("%s: member %d: expected full, got %+v", name, i, msg)
+				}
+			} else if msg.Type != "joined" || msg.MaxMembers != tc.limit {
+				t.Errorf("%s: member %d: expected joined with maxMembers %d, got %+v", name, i, tc.limit, msg)
+			}
+		}
+	}
+}
+
+// The limit stays when the creator leaves, and ends with the room.
+func TestRoomLimitStaysWithTheRoom(t *testing.T) {
+	url := startRelay(t, DefaultConfig()) + "/v1"
+	enter := func(wanted int) (*testClient, ctrlOut) {
+		c := dial(t, url)
+		c.sendJSON(map[string]any{"type": "enter", "room": "small", "maxMembers": wanted})
+		msg, _ := c.next()
+		return c, msg
+	}
+	a, _ := enter(2)
+	b, _ := enter(0)
+	a.conn.CloseNow()
+	for { // until a is gone
+		if msg, _ := b.expect("members"); len(msg.Members) == 1 {
+			break
+		}
+	}
+	c, msg := enter(8)
+	if msg.MaxMembers != 2 {
+		t.Fatalf("the limit changed after the creator left: %+v", msg)
+	}
+	if _, msg := enter(8); msg.Code != "full" {
+		t.Fatalf("expected full, got %+v", msg)
+	}
+	b.conn.CloseNow()
+	c.conn.CloseNow()
+	for end := time.Now().Add(3 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		d, msg := enter(5)
+		if msg.MaxMembers == 5 {
+			return // a new room, a new limit
+		}
+		d.conn.CloseNow() // the old room was still there
+		if time.Now().After(end) {
+			t.Fatalf("expected a new room with 5, got %+v", msg)
+		}
+	}
+}
+
 func TestRelayFullOfRooms(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.MaxRooms = 1

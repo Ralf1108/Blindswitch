@@ -260,6 +260,7 @@ type Room struct {
 	created time.Time
 	owner   string       // ipKey of the address that created it ("" for exempt addresses)
 	active  atomic.Int64 // when something was last passed on (Unix nanoseconds), see Config.RoomIdle
+	max     int          // members it takes: what its creator asked for, at most Config.MaxMembers; never changes
 
 	mu      sync.Mutex
 	members map[uint32]*Client
@@ -388,6 +389,10 @@ type ctrlIn struct {
 	Pow  uint64          `json:"pow,omitempty"` // enter: proof of work for a new room
 	To   uint32          `json:"to,omitempty"`
 	Data json.RawMessage `json:"data,omitempty"`
+
+	// enter: how many members the room may have, if this client creates it. Config.MaxMembers
+	// is the most; 0 (or nothing): that limit.
+	MaxMembers int `json:"maxMembers,omitempty"`
 }
 
 type member struct {
@@ -412,6 +417,8 @@ type ctrlOut struct {
 
 	Challenge string `json:"challenge,omitempty"` // proof: the proof of work to do for a new room
 	Bits      int    `json:"bits,omitempty"`
+
+	MaxMembers int `json:"maxMembers,omitempty"` // joined: how many members this room takes
 }
 
 // --- HTTP ---------------------------------------------------------------------
@@ -615,7 +622,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 	room.mu.Lock()
 	host := room.order[0]
 	room.mu.Unlock()
-	c.sendJSON(ctrlOut{Type: "joined", Room: room.code, Peer: c.peer, Host: host, Num: c.num, Version: Version})
+	c.sendJSON(ctrlOut{Type: "joined", Room: room.code, Peer: c.peer, Host: host, Num: c.num, MaxMembers: room.max, Version: Version})
 	room.broadcastMembers()
 	h.logRoom("room %s: peer %d joined (%s)", room.code, c.peer, how)
 
@@ -707,7 +714,7 @@ func (h *Hub) handshake(ctx context.Context, conn *websocket.Conn, c *Client) (r
 		}
 		c.name = cleanName(hello.Name)
 		proven := h.cfg.PowBits <= 0 || (challenge != nil && powOK(challenge, hello.Pow, bits))
-		r, created, err := h.enter(name, ip, proven, c)
+		r, created, err := h.enter(name, ip, proven, hello.MaxMembers, c)
 		switch err {
 		case nil:
 			if created {
@@ -1141,7 +1148,9 @@ func (h *Hub) ownRoomLocked(ip string) (string, error) {
 // when nobody is in it. Names are compared ignoring case. Finding (or creating) the room and
 // becoming a member is one step, so a room cannot close in between. A new room needs
 // `proven` (the proof of work is done, or none is asked for): without it errNeedProof.
-func (h *Hub) enter(name, ip string, proven bool, c *Client) (room *Room, created bool, err error) {
+// maxMembers: the limit the client wants for a room it creates; for a room that exists it
+// means nothing, so nobody can change the limit of others.
+func (h *Hub) enter(name, ip string, proven bool, maxMembers int, c *Client) (room *Room, created bool, err error) {
 	key := strings.ToUpper(name)
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -1161,7 +1170,10 @@ func (h *Hub) enter(name, ip string, proven bool, c *Client) (room *Room, create
 	if err != nil {
 		return nil, false, err
 	}
-	r = &Room{code: name, key: key, owner: owner, created: time.Now(), members: map[uint32]*Client{}}
+	if maxMembers <= 0 || maxMembers > h.cfg.MaxMembers {
+		maxMembers = h.cfg.MaxMembers
+	}
+	r = &Room{code: name, key: key, owner: owner, max: maxMembers, created: time.Now(), members: map[uint32]*Client{}}
 	h.rooms[key] = r
 	h.noteCreatedLocked(ip)
 	return r, true, h.addMemberLocked(r, c) // cannot fail: the room is empty
@@ -1192,7 +1204,7 @@ func cleanRoomName(s string) string {
 func (h *Hub) addMemberLocked(r *Room, c *Client) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if len(r.members) >= h.cfg.MaxMembers {
+	if len(r.members) >= r.max {
 		return errFull
 	}
 	for c.peer == 0 || h.peers[c.peer] != nil {

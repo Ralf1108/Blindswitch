@@ -15,7 +15,7 @@
 |---|---|
 | `origins` | which web pages may use your relay, e.g. `["ralf1108.github.io"]` |
 | `trustProxy` | `true` behind a reverse proxy, see [Hosting](hosting.md#behind-a-reverse-proxy) |
-| `rooms.maxMembers` | clients per room (default 8); one more gets the error `full` |
+| `rooms.maxMembers` | most clients per room (default 8); a game can ask for fewer |
 | `traffic.perDay` | traffic budget of the whole relay per day (default 1 GB, a small start: raise it for real use) |
 | `connections.max` | connections of the whole relay (default 2000; 1000 on a small server) |
 
@@ -28,7 +28,7 @@
 | `origins` | `["*"]` | pages allowed to connect (host patterns, e.g. `"ralf1108.github.io"`, `"localhost:*"`); `"*"`: any |
 | `trustProxy` | `false` | client IP from `X-Forwarded-For` (last entry) |
 | `rooms.max` | `1000` | rooms at the same time |
-| `rooms.maxMembers` | `8` | members per room, at least 2; one more gets the error `full`. It holds for every room of the relay. Tested with 16. A message to everybody costs its size times the other members, so bigger rooms reach the traffic limits sooner |
+| `rooms.maxMembers` | `8` | members per room, at least 2; one more gets the error `full`. It holds for every room of the relay; whoever creates a room can ask for fewer (`maxMembers` in `enter`), never for more. Tested with 16. A message to everybody costs its size times the other members, so bigger rooms reach the traffic limits sooner |
 | `rooms.ttl` | `"12h"` | a room is closed after this time |
 | `rooms.idle` | `"15m"` | a room in which nothing was passed on for this time is closed (a forgotten browser tab); at least `"1m"`; `0`: never |
 | `rooms.proofOfWork` | `18` | proof of work for a new room in bits: about 2^bits SHA-256 hashes, 18 ≈ 1 s in a browser (each bit more doubles it); it gets harder by up to 3 bits, see [Proof of work](protection.md#proof-of-work); `0`: off |

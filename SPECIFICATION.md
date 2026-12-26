@@ -25,7 +25,7 @@ settings and defaults: [Settings](docs/configuration.md); limits and bans in det
 
 | Term | Meaning |
 |---|---|
-| room | a group of up to `rooms.maxMembers` members (default 8); exists while somebody is in it, at most `rooms.ttl` (12 h), and only while something is passed on in it (`rooms.idle`, 15 min) |
+| room | a group of up to `rooms.maxMembers` members (default 8), or fewer if its creator asked for that (4.1); exists while somebody is in it, at most `rooms.ttl` (12 h), and only while something is passed on in it (`rooms.idle`, 15 min) |
 | room name | what identifies a room: up to 32 characters, compared ignoring case (4.1) |
 | member | one control socket in a room |
 | peer ID | random positive 31-bit number of a member, unique on the relay |
@@ -113,16 +113,21 @@ The whole handshake, the proof of work included, must be done within `connection
   name is the error `protocol`. BlindSwitchClient sends 32 hex digits derived from room name and
   password; any other text works the same.
 - `name`: the member's name, up to 32 printable characters, trimmed; empty becomes `"Player"`.
-- Unknown fields are ignored.
+- `maxMembers` (optional, since 1.2.0): how many members the room may have, a whole number. It
+  counts only from the `enter` that creates the room, so send it with every `enter`. The relay
+  takes the smaller one of it and `rooms.maxMembers`; missing, 0 or less: `rooms.maxMembers`. The
+  limit stays as long as the room exists, also when its creator leaves, and nobody can change it.
+  Members are connections, not players: several players at one device are one member.
+- Unknown fields are ignored (so an older relay ignores `maxMembers`).
 
 Answer on success:
 
 ```json
-{"type":"joined","room":"3f9a1c0e5b7d2a4886f0c1d2e3a4b5c6","peer":123,"host":123,"num":1,"version":"1.0.0"}
+{"type":"joined","room":"3f9a1c0e5b7d2a4886f0c1d2e3a4b5c6","peer":123,"host":123,"num":1,"maxMembers":8,"version":"1.2.0"}
 ```
 
 followed by a `members` message (4.3) to everybody in the room. `host` equal to `peer` tells the
-client that it created the room.
+client that it created the room. `maxMembers` (since 1.2.0) is the limit of this room.
 
 ### 4.2 Errors
 
@@ -131,7 +136,7 @@ English text that can be shown to the user.
 
 | Code | Reason |
 |---|---|
-| `full` | the room has `rooms.maxMembers` members |
+| `full` | the room has as many members as it takes: `rooms.maxMembers`, or what its creator asked for |
 | `busy` | the room does not exist and the relay has `rooms.max` rooms (sent at once, before any proof of work) |
 | `rate-limited` | too many attempts to enter (`perAddress.joinsPerMinute`) or new rooms (`perAddress.roomsPerMinute`) from this address, or `perAddress.maxRooms` (20) rooms of this address still open (IPv6: twice that for a whole /48, 6.1) |
 | `proof-of-work` | the second `enter` for a new room without a valid `pow` |
@@ -206,7 +211,7 @@ BlindSwitchClient does all of this in `ethernet.js`; RunThemAll uses it for its 
 | bytes per address, counted as delivered | 200 MB per hour | address banned at once |
 | bytes of the whole relay, counted as delivered | 1 GB per UTC day | nobody new until 00:00 UTC (6.4) |
 | message size | 16 KB | connection closed |
-| members per room | 8 | `full` |
+| members per room | 8 (its creator can ask for fewer) | `full` |
 | rooms | 1000 | `busy` |
 | room lifetime | 12 h | room closed, members get `bye` `expired` |
 | time in a room without anything passed on | 15 min | room closed, members get `bye` `idle` |
@@ -387,6 +392,7 @@ Decisions that shape the relay, with their reasons, so that they are not undone 
 | No game or application logic, no internet gateway | the relay is a switch: rooms are network segments, data stays inside |
 | Not a TURN server | TURN forwards to any internet address (an open relay if misconfigured), needs UDP port ranges and credentials. A WebSocket relay runs behind any reverse proxy on 443/TCP and only connects members of a room. Clients may link directly over WebRTC (STUN only) and fall back to the relay (BlindSwitchClient does) |
 | One relay per room, relays do not talk to each other | rooms live in the memory of one relay process; a second relay knows nothing of them. So a relay runs as one instance (Azure: at most 1 replica), and all members of a room must use the same address. Clients that offer several relays pick one and share it with the room (BlindSwitchClient takes exactly one `url`) |
+| The operator limits the members of a room, its creator can only lower that | the operator pays for the traffic, the game knows how many it can take. The relay checks it, not the game: only the relay sees who comes first when two take the last place |
 | No Ethernet port, no switch or DHCP in the relay | a switch in the relay must read MAC addresses, a DHCP server whole frames: both need plain data. In the browser (BlindSwitchClient's `ethernet.js`) the frames are sealed whole and go directly where the players are linked directly; one kind of data (packets) means fewer limits, ports and tests |
 | Auto-off ends by itself after `autoOff.duration` (1 h) and counts bans by network | before, about 11 addresses with a few hundred cheap requests switched the relay off until the operator stepped in |
 | Limits per IPv6 /64, plus twice the limit for a whole /48 | a /64 is one home or phone; a /48 holder has 65536 of them |
