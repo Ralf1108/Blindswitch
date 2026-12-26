@@ -52,6 +52,8 @@ Copying files between emulated PCs is slowed down to 64 KB/s. That is intended.
 
 - **A member:** traffic over `messages.perSecond` or `traffic.perSecond` is dropped, like lost
   packets.
+- **A room:** at most `rooms.maxMembers` (8) members; whoever creates it can ask for fewer
+  (`maxMembers`), never for more. One more gets the error `full`.
 - **An address** (`perAddress`): new rooms, open rooms, attempts to enter, new connections, open
   connections, connections still waiting outside a room. Over a limit for connections: HTTP 429;
   for rooms and attempts to enter: the error `rate-limited`.
